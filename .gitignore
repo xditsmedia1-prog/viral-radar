@@ -1,0 +1,23 @@
+# Python & Virtual Environment
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.tmp
+
+# Secrets & Environment
+.env
+.env.*
+
+# Downloaded / Uploaded Media & Heavy Analyzer Artifacts
+workspace/analyzer/*.mp4
+workspace/analyzer/*.mov
+workspace/analyzer/*.webm
+workspace/analyzer/*.m4v
+workspace/analyzer/*-analysis/
+!workspace/analyzer/.gitkeep
+
+# Logs & OS Files
+*.log
+Thumbs.db
+.DS_Store

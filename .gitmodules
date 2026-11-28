@@ -1,0 +1,9 @@
+[submodule "repos/analyzer-skill"]
+	path = repos/analyzer-skill
+	url = https://github.com/corbinsylk/analyzer-skill.git
+[submodule "repos/instagram-agent-skill"]
+	path = repos/instagram-agent-skill
+	url = https://github.com/Jakeschincariol/instagram-agent-skill.git
+[submodule "repos/last30days-skill"]
+	path = repos/last30days-skill
+	url = https://github.com/mvanhorn/last30days-skill.git

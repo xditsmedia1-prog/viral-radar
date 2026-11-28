@@ -1,0 +1,1952 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Viral Radar — Studio Map &amp; Intelligence</title>
+<style>
+  :root[data-theme="light"] {
+    --bg: #ffffff;
+    --sub: #f7f7f8;
+    --card: #ffffff;
+    --ink: #09090b;
+    --muted: #64748b;
+    --line: #e4e4e7;
+    --line-strong: #09090b;
+    --btn: #09090b;
+    --btn-ink: #ffffff;
+    --pill: #f1f5f9;
+    --pill-ink: #0f172a;
+    --dot: #d4d4d8;
+    --node-bg: #ffffff;
+    --node-active: #09090b;
+    --node-active-ink: #ffffff;
+    --warn-bg: #fef3c7;
+    --warn-ink: #78350f;
+    --ok-bg: #dcfce7;
+    --ok-ink: #14532d;
+  }
+  :root[data-theme="dark"] {
+    --bg: #09090b;
+    --sub: #111114;
+    --card: #121215;
+    --ink: #fafafa;
+    --muted: #a1a1aa;
+    --line: #27272a;
+    --line-strong: #fafafa;
+    --btn: #fafafa;
+    --btn-ink: #09090b;
+    --pill: #18181b;
+    --pill-ink: #e4e4e7;
+    --dot: #27272a;
+    --node-bg: #121215;
+    --node-active: #fafafa;
+    --node-active-ink: #09090b;
+    --warn-bg: #3b2606;
+    --warn-ink: #fde68a;
+    --ok-bg: #052e16;
+    --ok-ink: #bbf7d0;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    font-size: 13.5px;
+    line-height: 1.5;
+  }
+  a { color: inherit; }
+
+  header {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: var(--bg);
+    border-bottom: 1px solid var(--line);
+    padding: 10px 22px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+  }
+  .brand-row { display: flex; align-items: center; gap: 10px; }
+  .logo-box {
+    width: 28px; height: 28px; border-radius: 6px;
+    background: var(--btn); color: var(--btn-ink);
+    display: grid; place-items: center; font-weight: 800; font-size: 13px;
+  }
+  .brand-row h1 { margin: 0; font-size: 14.5px; font-weight: 700; letter-spacing: -0.2px; }
+  .brand-row span { font-size: 11.5px; color: var(--muted); }
+
+  .top-nav { display: flex; gap: 6px; flex-wrap: wrap; }
+  .tab-btn {
+    border: 1px solid var(--line); background: transparent; color: var(--muted);
+    padding: 6px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 600; cursor: pointer;
+  }
+  .tab-btn:hover { color: var(--ink); border-color: var(--line-strong); }
+  .tab-btn.active { background: var(--btn); color: var(--btn-ink); border-color: var(--btn); }
+
+  .right-ctrl { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .theme-pill { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; }
+  .theme-pill button {
+    border: 0; background: transparent; color: var(--muted);
+    padding: 5px 10px; font-size: 11px; font-weight: 700; cursor: pointer;
+  }
+  .theme-pill button.active { background: var(--btn); color: var(--btn-ink); }
+
+  .container { max-width: 1400px; margin: 0 auto; padding: 16px 22px 44px 22px; }
+
+  .btn {
+    background: var(--btn); color: var(--btn-ink); border: 1px solid var(--btn);
+    border-radius: 7px; padding: 7px 13px; font-size: 12.5px; font-weight: 600;
+    cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 5px;
+    white-space: nowrap;
+  }
+  .btn:hover:not(:disabled) { opacity: 0.85; }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .btn.ghost { background: transparent; color: var(--ink); border: 1px solid var(--line); }
+  .btn.ghost:hover:not(:disabled) { border-color: var(--line-strong); }
+  .btn.sm { padding: 4px 10px; font-size: 11.5px; }
+  .btn.danger { border-color: #ef4444; color: #ef4444; background: transparent; }
+
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 15px 16px; }
+  .kpi-strip { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-bottom: 14px; }
+  @media (max-width: 960px) { .kpi-strip { grid-template-columns: repeat(2, 1fr); } }
+  .kpi { background: var(--sub); border: 1px solid var(--line); border-radius: 9px; padding: 10px 13px; }
+  .kpi .k { font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.6px; color: var(--muted); font-weight: 600; }
+  .kpi .v { font-size: 20px; font-weight: 800; margin-top: 2px; font-family: Consolas, monospace; }
+
+  /* 2-WAY WORKFLOW STUDIO BAR */
+  .wf-shell {
+    background: var(--card);
+    border: 1px solid var(--line-strong);
+    border-radius: 12px;
+    padding: 13px 15px;
+    margin-bottom: 14px;
+  }
+  .wf-header {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 10px; flex-wrap: wrap; margin-bottom: 10px;
+  }
+  .wf-tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+  .wf-tab {
+    border: 1px solid var(--line); background: var(--sub); color: var(--ink);
+    padding: 6px 13px; border-radius: 8px; font-size: 12.5px; font-weight: 700; cursor: pointer;
+  }
+  .wf-tab.active { background: var(--btn); color: var(--btn-ink); border-color: var(--btn); }
+
+  .scope-strip {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 8px; flex-wrap: wrap; padding-top: 10px; margin-top: 10px;
+    border-top: 1px solid var(--line);
+  }
+  .status-banner {
+    margin-top: 8px; padding: 7px 11px; border-radius: 7px; font-size: 12px;
+    border: 1px solid var(--line); background: var(--sub);
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  }
+  .status-banner.err { border-color: #ef4444; color: #dc2626; }
+  .status-banner.ok { background: var(--ok-bg); color: var(--ok-ink); border-color: transparent; }
+
+  /* INTERACTIVE MAP LAYOUT */
+  .map-layout { display: grid; grid-template-columns: 1.35fr 1fr; gap: 16px; align-items: start; }
+  @media (max-width: 1080px) { .map-layout { grid-template-columns: 1fr; } }
+
+  .map-canvas {
+    position: relative; border: 1px solid var(--line); border-radius: 12px;
+    background-color: var(--sub);
+    background-image: radial-gradient(var(--dot) 1px, transparent 1px);
+    background-size: 18px 18px;
+    padding: 18px; min-height: 610px;
+  }
+  .map-wires { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
+  .map-toolbar, .hub-center, .cluster-grid { position: relative; z-index: 1; }
+  .map-toolbar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; gap: 8px; flex-wrap: wrap; }
+  .cluster-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 720px) { .cluster-grid { grid-template-columns: 1fr; } }
+
+  .hub-center {
+    border: 2px solid var(--line-strong); background: var(--bg); border-radius: 10px;
+    padding: 11px 14px; margin-bottom: 20px;
+    display: flex; justify-content: space-between; align-items: center; gap: 12px; cursor: pointer;
+  }
+  .hub-center:hover { box-shadow: 0 2px 12px rgba(0,0,0,0.08); }
+
+  .cluster-box { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+  .cluster-box.active-cluster { border-color: var(--line-strong); }
+  .cluster-hdr { display: flex; justify-content: space-between; align-items: center; padding-bottom: 8px; margin-bottom: 9px; border-bottom: 1px solid var(--line); }
+  .cluster-hdr h3 { margin: 0; font-size: 13px; font-weight: 700; }
+
+  .node-list { display: flex; flex-direction: column; gap: 6px; }
+  .map-node {
+    border: 1px solid var(--line); background: var(--node-bg); border-radius: 8px;
+    padding: 8px 10px; cursor: pointer;
+    display: flex; justify-content: space-between; align-items: center; gap: 8px;
+    transition: transform 0.08s ease, border-color 0.1s ease;
+  }
+  .map-node:hover { border-color: var(--line-strong); transform: translateX(2px); }
+  .map-node.active { background: var(--node-active); color: var(--node-active-ink); border-color: var(--node-active); }
+  .map-node .n-main { min-width: 0; }
+  .map-node .n-handle { font-weight: 700; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .map-node .n-sub { font-size: 11px; opacity: 0.72; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .map-node .n-scores { display: flex; gap: 4px; flex-shrink: 0; }
+
+  .pill {
+    display: inline-block; padding: 2px 7px; border-radius: 999px;
+    font-size: 10.5px; font-weight: 700; background: var(--pill); color: var(--pill-ink);
+    border: 1px solid var(--line); font-family: Consolas, monospace;
+  }
+  .pill.solid { background: var(--btn); color: var(--btn-ink); border-color: var(--btn); }
+  .pill.live { background: var(--ok-bg); color: var(--ok-ink); border-color: transparent; }
+  .pill.warn { background: var(--warn-bg); color: var(--warn-ink); border-color: transparent; }
+  .map-node.active .pill { background: var(--bg); color: var(--ink); border-color: var(--bg); }
+
+  /* INSPECTOR & REEL PLAYER */
+  .inspector {
+    position: sticky; top: 66px; border: 1px solid var(--line); border-radius: 12px;
+    background: var(--card); padding: 15px 16px; max-height: calc(100vh - 82px); overflow-y: auto;
+  }
+  .reel-stage {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: #09090b;
+    color: #fafafa;
+    overflow: hidden;
+    margin: 10px 0 12px 0;
+  }
+  .reel-frame-9x16 {
+    position: relative;
+    width: 100%;
+    max-width: 270px;
+    aspect-ratio: 9 / 16;
+    margin: 0 auto;
+    background: #000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .reel-frame-9x16 video,
+  .reel-frame-9x16 iframe {
+    width: 100%;
+    height: 100%;
+    border: 0;
+    object-fit: contain;
+    background: #000;
+  }
+  .reel-ig-fallback {
+    padding: 16px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    height: 100%;
+    width: 100%;
+    background: radial-gradient(circle at top, #1f1f24 0%, #09090b 80%);
+  }
+  .reel-bar {
+    display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap;
+    padding: 7px 10px; background: var(--sub); color: var(--ink); border-top: 1px solid var(--line);
+    font-size: 11.5px;
+  }
+
+  .score-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 10px 0; }
+  .score-box { border: 1px solid var(--line); background: var(--sub); border-radius: 8px; padding: 8px 10px; text-align: center; }
+  .score-box .sv { font-size: 18px; font-weight: 800; font-family: Consolas, monospace; }
+  .score-box .sk { font-size: 10px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted); }
+
+  .block { border: 1px solid var(--line); background: var(--sub); border-radius: 8px; padding: 9px 11px; margin-bottom: 9px; font-size: 12.5px; }
+  .block h4 { margin: 0 0 3px 0; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--muted); }
+  .chips { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+
+  /* CARDS GRID */
+  .filter-bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; justify-content: space-between; }
+  .cards-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 12px; }
+  .reel-card {
+    border: 1px solid var(--line); background: var(--card); border-radius: 10px; padding: 14px;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .reel-card:hover { border-color: var(--line-strong); }
+  .card-thumb-wrap {
+    position: relative; border-radius: 8px; overflow: hidden; border: 1px solid var(--line);
+    background: #09090b; aspect-ratio: 16 / 9; cursor: pointer; display: flex; align-items: center; justify-content: center;
+  }
+  .card-thumb-wrap img { width: 100%; height: 100%; object-fit: cover; opacity: 0.88; }
+  .play-badge {
+    position: absolute; background: rgba(9,9,11,0.82); color: #fff; border: 1px solid rgba(255,255,255,0.35);
+    padding: 5px 11px; border-radius: 999px; font-size: 11.5px; font-weight: 700;
+  }
+
+  /* FORMS */
+  label { display: block; font-size: 11px; font-weight: 700; color: var(--muted); margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.4px; }
+  input[type="text"], input[type="number"], select, textarea {
+    width: 100%; background: var(--bg); color: var(--ink); border: 1px solid var(--line);
+    border-radius: 7px; padding: 7px 10px; font-family: inherit; font-size: 13px;
+  }
+  textarea { font-family: Consolas, monospace; font-size: 12px; resize: vertical; }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--line-strong); }
+
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  @media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
+
+  .bar-wrap { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; }
+  .bar-lbl { width: 95px; font-size: 11px; font-weight: 600; }
+  .bar-track { flex: 1; height: 6px; background: var(--line); border-radius: 4px; overflow: hidden; }
+  .bar-fill { height: 100%; background: var(--ink); }
+  .bar-val { width: 38px; text-align: right; font-family: Consolas, monospace; font-size: 11px; }
+
+  .dropzone {
+    border: 1.5px dashed var(--line-strong); border-radius: 9px; padding: 14px;
+    text-align: center; background: var(--sub); cursor: pointer; margin-bottom: 10px;
+  }
+  .logbox {
+    background: var(--sub); border: 1px solid var(--line); border-radius: 7px;
+    padding: 10px; font-family: Consolas, monospace; font-size: 11.5px;
+    max-height: 180px; overflow: auto; white-space: pre-wrap; margin-top: 8px;
+  }
+  .md-view { background: var(--sub); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; max-height: 540px; overflow: auto; font-size: 13px; }
+  .md-view h1, .md-view h2, .md-view h3 { margin: 12px 0 6px 0; font-size: 14.5px; }
+  .md-view ul { margin: 4px 0 8px 18px; padding: 0; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line-strong); font-size: 11px; text-transform: uppercase; color: var(--muted); }
+  td { padding: 7px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .mono { font-family: Consolas, monospace; font-size: 11.8px; }
+
+  .thumb { width: 66px; border-radius: 4px; border: 1px solid var(--line); cursor: pointer; margin-right: 4px; }
+  .sheet-img { width: 100%; border-radius: 7px; border: 1px solid var(--line); cursor: pointer; }
+  .hidden { display: none !important; }
+
+  .modal {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.78);
+    display: flex; align-items: center; justify-content: center; z-index: 999; padding: 18px;
+  }
+  .modal-card {
+    background: var(--card); color: var(--ink); border: 1px solid var(--line-strong);
+    border-radius: 12px; max-width: 820px; width: 100%; max-height: 90vh; overflow: auto; padding: 18px 20px;
+  }
+  .reel-modal-card {
+    max-width: 960px; display: grid; grid-template-columns: 340px 1fr; gap: 18px; align-items: start;
+  }
+  @media (max-width: 820px) { .reel-modal-card { grid-template-columns: 1fr; } }
+  .modal img#lightbox-img { max-width: 94vw; max-height: 90vh; border-radius: 6px; border: 1px solid #fff; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand-row">
+    <div class="logo-box">VR</div>
+    <div>
+      <h1>VIRAL RADAR STUDIO</h1>
+      <span>Social Media Research • Niche Radar • Format &amp; Editing Skills</span>
+    </div>
+  </div>
+
+  <div class="top-nav">
+    <button class="tab-btn active" onclick="showTab('map', this)">01 · Visual Map</button>
+    <button class="tab-btn" onclick="showTab('cards', this)">02 · Creators &amp; Reels (<span id="hdr-cnt">0</span>)</button>
+    <button class="tab-btn" onclick="showTab('radar', this)">03 · Niche Gap Radar</button>
+    <button class="tab-btn" onclick="showTab('lab', this)">04 · Hook &amp; Video Lab</button>
+  </div>
+
+  <div class="right-ctrl">
+    <button class="btn sm" id="btn-global-refresh" onclick="refreshActiveScope()">↻ Refresh Data</button>
+    <button class="btn ghost sm" onclick="openAddModal()">+ Add / Import</button>
+    <button class="btn ghost sm" onclick="openDocsModal()">Skills &amp; Docs</button>
+    <div class="theme-pill">
+      <button id="btn-light" class="active" onclick="setTheme('light')">WHITE</button>
+      <button id="btn-dark" onclick="setTheme('dark')">BLACK</button>
+    </div>
+  </div>
+</header>
+
+<div class="container">
+  <!-- KPI STRIP -->
+  <div class="kpi-strip">
+    <div class="kpi"><div class="k">Researched Reels</div><div class="v" id="k-total">0</div></div>
+    <div class="kpi"><div class="k">Breakouts (&lt;10K)</div><div class="v" id="k-leads">0</div></div>
+    <div class="kpi"><div class="k">Top Outlier Multiple</div><div class="v" id="k-maxout">—</div></div>
+    <div class="kpi"><div class="k">Niche Radar Briefs</div><div class="v" id="k-radar">0</div></div>
+    <div class="kpi"><div class="k">Dissected Videos</div><div class="v" id="k-an">0</div></div>
+  </div>
+
+  <!-- PERSISTENT 2-WAY WORKFLOW STUDIO BAR -->
+  <div id="workflow-bar" class="wf-shell">
+    <div class="wf-header">
+      <div class="wf-tabs">
+        <button id="wf-btn-competitor" class="wf-tab active" onclick="setWorkflowMode('competitor')">
+          Way 1 · Tracked Creators &amp; Benchmarks (<span id="cnt-comp">0</span>)
+        </button>
+        <button id="wf-btn-niche" class="wf-tab" onclick="setWorkflowMode('niche')">
+          Way 2 · Niche Search Radar (<span id="cnt-niche">0</span>)
+        </button>
+      </div>
+      <div class="row">
+        <span class="pill" id="env-badge">Checking tools…</span>
+        <span class="pill" id="last-sync-badge">Ready</span>
+      </div>
+    </div>
+
+    <!-- WAY 1: COMPETITORS / CREATORS WORKFLOW -->
+    <div id="wf-panel-competitor">
+      <div class="row" style="align-items:flex-end;">
+        <div style="flex:2;min-width:240px;">
+          <label>Track Creator / Reel (@handle, YouTube Shorts URL, or IG Reel URL)</label>
+          <input id="comp-target" type="text" placeholder="e.g. @leadgenman  or  https://www.youtube.com/@vanemotion/shorts  or  https://www.instagram.com/reel/..." onkeydown="if(event.key==='Enter')runCompetitorPull()">
+        </div>
+        <div style="width:180px;">
+          <label>Research Cluster</label>
+          <select id="comp-cat">
+            <option value="Breakout (<10K)">Breakout (&lt;10K)</option>
+            <option value="Viral Benchmark">Viral Benchmark</option>
+            <option value="Format & Positioning">Format &amp; Positioning</option>
+            <option value="My Brand (@xditsmedia)">My Brand (@xditsmedia)</option>
+          </select>
+        </div>
+        <div style="width:160px;">
+          <label>Niche Tag (optional)</label>
+          <input id="comp-niche" type="text" placeholder="e.g. AI Motion Graphics">
+        </div>
+        <button class="btn" id="btn-comp-pull" onclick="runCompetitorPull()">Track Creator</button>
+        <button class="btn ghost" onclick="openBulkModal()">Bulk Import</button>
+        <button class="btn ghost" id="btn-comp-refresh" onclick="refreshActiveScope()">↻ Refresh</button>
+      </div>
+    </div>
+
+    <!-- WAY 2: NICHE SEARCH WORKFLOW -->
+    <div id="wf-panel-niche" class="hidden">
+      <div class="row" style="align-items:flex-end;">
+        <div style="flex:2;min-width:250px;">
+          <label>Write a Niche (Discovers live Shorts/Reels, 15-short medians, outlier ratios &amp; IG handles)</label>
+          <input id="niche-input" type="text" placeholder="e.g. ai motion graphics  OR  saas explainer reels  OR  personal branding founders" onkeydown="if(event.key==='Enter')runNicheWorkflow()">
+        </div>
+        <div style="width:155px;">
+          <label>Creators Depth</label>
+          <select id="niche-limit">
+            <option value="8">Quick (8 Creators)</option>
+            <option value="12" selected>Standard (12 Creators)</option>
+            <option value="18">Deep (18 Creators)</option>
+          </select>
+        </div>
+        <label class="row" style="text-transform:none;font-size:12px;color:var(--ink);margin:0 4px 6px 4px;cursor:pointer;">
+          <input id="niche-also-radar" type="checkbox" checked style="width:auto;"> Also run Gap Brief
+        </label>
+        <button class="btn" id="btn-niche-run" onclick="runNicheWorkflow()">Search Niche</button>
+        <button class="btn ghost" id="btn-niche-refresh" onclick="refreshActiveScope()">↻ Refresh Niche</button>
+        <button class="btn ghost" onclick="clearCurrentNiche()">Clear</button>
+      </div>
+      <div id="niche-history-row" class="row" style="margin-top:8px;"></div>
+    </div>
+
+    <!-- ACTIVE SCOPE & PLATFORM FILTER -->
+    <div class="scope-strip">
+      <div class="row">
+        <span style="font-size:12px;font-weight:700;" id="scope-summary">Showing: Way 1 · Tracked Creators &amp; Benchmarks</span>
+        <button class="btn sm" id="scope-btn-active" onclick="setScopeAll(false)">Current Workflow Only</button>
+        <button class="btn ghost sm" id="scope-btn-all" onclick="setScopeAll(true)">All Saved (<span id="cnt-all">0</span>)</button>
+      </div>
+      <div class="row">
+        <span style="font-size:11px;color:var(--muted);font-weight:700;">PLATFORM:</span>
+        <button class="btn sm" id="plat-all" onclick="setPlatformFilter('all', this)">All</button>
+        <button class="btn ghost sm" id="plat-instagram" onclick="setPlatformFilter('instagram', this)">Instagram</button>
+        <button class="btn ghost sm" id="plat-youtube" onclick="setPlatformFilter('youtube', this)">YouTube Shorts</button>
+        <button class="btn ghost sm" id="plat-playable" onclick="setPlatformFilter('playable', this)">Playable In-Window</button>
+      </div>
+    </div>
+
+    <div id="wf-banner" class="status-banner hidden"></div>
+    <div id="wf-job-wrap" class="hidden" style="margin-top:8px;">
+      <div class="row" style="justify-content:space-between;">
+        <strong style="font-size:12px;" id="wf-job-title">Running…</strong>
+        <button class="btn danger sm" id="wf-job-stop" onclick="cancelTrackedJob(ACTIVE_WF_JOB)">Stop Job</button>
+      </div>
+      <div id="wf-job-box" class="logbox"></div>
+    </div>
+  </div>
+
+  <!-- VIEW 1: VISUAL MAP -->
+  <section id="view-map">
+    <div class="map-layout">
+      <div class="map-canvas">
+        <svg id="map-wires" class="map-wires" aria-hidden="true"></svg>
+        <div class="map-toolbar">
+          <div>
+            <strong style="font-size:14px;">Interactive Creator &amp; Content Research Map</strong>
+            <div style="font-size:12px;color:var(--muted);">Click any node to play their Reel in-window &amp; inspect Outlier Multiple, Hook Score, Format &amp; Replication Notes.</div>
+          </div>
+        </div>
+
+        <div class="hub-center" onclick="selectNodeById('xdits-top')">
+          <div>
+            <div style="font-size:10.5px;text-transform:uppercase;letter-spacing:0.6px;color:var(--muted);font-weight:700;">Center Hub • Your Profile Baseline</div>
+            <div style="font-size:15px;font-weight:800;">@xditsmedia — Ayan Bhattacharya (22 followers · 119–1,450 views)</div>
+            <div style="font-size:12px;color:var(--muted);">Click to compare your baseline Reels against researched viral formats</div>
+          </div>
+          <span class="pill solid">2.76x Best</span>
+        </div>
+
+        <div class="cluster-grid" id="map-clusters"></div>
+      </div>
+
+      <!-- RIGHT SIDE INSPECTOR (WITH PLAYABLE REEL WINDOW) -->
+      <div class="inspector" id="node-inspector">
+        <div style="color:var(--muted);font-size:12.5px;">Select any node on the map to play their Reel and view research breakdown.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- VIEW 2: CREATORS & REELS CARDS -->
+  <section id="view-cards" class="hidden">
+    <div class="filter-bar">
+      <div class="row" id="cat-pills">
+        <button class="btn sm" onclick="setCat('All', this)">All</button>
+        <button class="btn ghost sm" onclick="setCat('Breakout (<10K)', this)">Breakout (&lt;10K)</button>
+        <button class="btn ghost sm" onclick="setCat('Viral Benchmark', this)">Viral Benchmarks</button>
+        <button class="btn ghost sm" onclick="setCat('Format & Positioning', this)">Format &amp; Positioning</button>
+        <button class="btn ghost sm" onclick="setCat('My Brand (@xditsmedia)', this)">@xditsmedia</button>
+      </div>
+      <div class="row">
+        <input id="card-search" type="text" style="width:210px;" placeholder="Filter handle, niche, hook…" oninput="renderCards()">
+        <select id="card-sort" style="width:170px;" onchange="renderCards()">
+          <option value="fit">Sort: Fit / Priority Score</option>
+          <option value="outlier">Sort: Outlier Multiple</option>
+          <option value="hook">Sort: Hook Score</option>
+          <option value="views">Sort: Most Views</option>
+          <option value="followers_asc">Sort: Smallest Followers</option>
+        </select>
+      </div>
+    </div>
+    <div class="cards-grid" id="cards-grid"></div>
+  </section>
+
+  <!-- VIEW 3: NICHE GAP RADAR -->
+  <section id="view-radar" class="hidden">
+    <div class="card" style="margin-bottom:14px;">
+      <div class="row" style="align-items:flex-end;">
+        <div style="flex:2;min-width:230px;">
+          <label>Niche / Content Gap Query (last30days Engine)</label>
+          <input id="radar-topic" type="text" placeholder="e.g. personal branding founders india  OR  ai motion graphics reels">
+        </div>
+        <div style="width:185px;">
+          <label>Sources</label>
+          <select id="radar-sources">
+            <option value="creator_fast" selected>Creator Stack (YT + HN + GH)</option>
+            <option value="all">All Available Sources</option>
+          </select>
+        </div>
+        <div style="width:155px;">
+          <label>Scan Depth</label>
+          <select id="radar-mode">
+            <option value="standard">Standard</option>
+            <option value="quick">Quick Scan</option>
+            <option value="deep">Deep Research</option>
+            <option value="discover">Untapped Gaps (--discover)</option>
+          </select>
+        </div>
+        <div style="width:130px;">
+          <label>Style</label>
+          <select id="radar-reg">
+            <option value="creator">Creator</option>
+            <option value="exec">Executive B2B</option>
+            <option value="default">Default</option>
+          </select>
+        </div>
+        <button class="btn" id="btn-radar-run" onclick="runRadar()">Run Gap Radar</button>
+      </div>
+      <div id="radar-job-wrap" class="hidden" style="margin-top:8px;">
+        <div class="row" style="justify-content:space-between;">
+          <strong style="font-size:12px;">Gap Radar Scan</strong>
+          <button class="btn danger sm" onclick="cancelTrackedJob(ACTIVE_RADAR_JOB)">Stop Scan</button>
+        </div>
+        <div id="radar-job-box" class="logbox"></div>
+      </div>
+    </div>
+
+    <div class="grid-2" style="grid-template-columns: 270px 1fr;">
+      <div class="card" style="padding:10px;">
+        <div class="row" style="justify-content:space-between;margin-bottom:8px;">
+          <strong style="font-size:12.5px;">Saved Briefs</strong>
+          <button class="btn ghost sm" onclick="loadRadarList()">Refresh</button>
+        </div>
+        <div id="radar-list" class="node-list"></div>
+      </div>
+      <div class="card">
+        <div class="row" style="justify-content:space-between;margin-bottom:10px;">
+          <h3 id="radar-view-title" style="margin:0;">Select or Run a Radar Brief</h3>
+          <button class="btn ghost sm" onclick="discoverCreatorsFromRadar()">Find Creators for This Niche →</button>
+        </div>
+        <div id="radar-view-body" class="md-view">Run a topic scan above to discover emerging trends and untapped content gaps where creators are not posting yet.</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- VIEW 4: HOOK & VIDEO LAB -->
+  <section id="view-lab" class="hidden">
+    <div class="row" style="margin-bottom:14px;">
+      <button class="btn sm" id="lab-btn-hook" onclick="showLabSub('hook', this)">Hook Scorer &amp; 26 Formulas</button>
+      <button class="btn ghost sm" id="lab-btn-script" onclick="showLabSub('script', this)">Beat Timer &amp; AI-Slop Audit</button>
+      <button class="btn ghost sm" id="lab-btn-video" onclick="showLabSub('video', this)">Video Cut &amp; Shot Dissector</button>
+    </div>
+
+    <div id="lab-hook">
+      <div class="card" style="margin-bottom:14px;">
+        <div class="row" style="justify-content:space-between;margin-bottom:6px;">
+          <label style="margin:0;">Test Hook Lines (One per line — scores Length, Specificity, Stakes, Frontload &amp; Directness)</label>
+          <button class="btn sm" onclick="runHooks()">Score Hooks</button>
+        </div>
+        <textarea id="hooks-input" rows="3" placeholder="Nobody tells you why 90% of founder reels flop&#10;How 45 minutes a month turns into 15 executive Reels"></textarea>
+        <div id="hooks-results" style="margin-top:12px;"></div>
+      </div>
+
+      <div class="card">
+        <div class="row" style="justify-content:space-between;margin-bottom:10px;">
+          <h3 style="margin:0;">26 Proven Reel Hook Formulas</h3>
+          <input id="formula-filter" type="text" style="width:230px;" placeholder="Filter formulas…" oninput="renderFormulas()">
+        </div>
+        <div id="formulas-wrap"></div>
+      </div>
+    </div>
+
+    <div id="lab-script" class="hidden">
+      <div class="card" style="margin-bottom:14px;">
+        <div class="row" style="margin-bottom:8px;">
+          <div style="width:110px;"><label>Target Secs</label><input id="sc-target" type="text" value="30"></div>
+          <div style="width:110px;"><label>Pace WPM</label><input id="sc-wpm" type="text" value="165"></div>
+          <button class="btn" style="margin-top:16px;" onclick="runScriptCheck()">Analyze Beats &amp; Human Score</button>
+        </div>
+        <label>Reel Script (One beat per line)</label>
+        <textarea id="sc-text" rows="6" placeholder="Nobody tells you why 90% of founder reels flop.&#10;Most agencies drop yellow captions on a grey wall.&#10;Here is the exact 3-step system we build for busy founders."></textarea>
+      </div>
+      <div class="grid-2">
+        <div class="card"><h3 style="margin:0 0 8px 0;">Timed Beat Sheet</h3><div id="beats-out" style="color:var(--muted);">Run analysis to view beat timing and pacing flags.</div></div>
+        <div class="card"><h3 style="margin:0 0 8px 0;">Humanizer / AI-Slop Score</h3><div id="human-out" style="color:var(--muted);">Run analysis to check robotic phrasing and em-dashes.</div></div>
+      </div>
+    </div>
+
+    <div id="lab-video" class="hidden">
+      <div class="card" style="margin-bottom:14px;">
+        <div class="dropzone" onclick="document.getElementById('an-file').click()" ondragover="event.preventDefault()" ondrop="handleDrop(event)">
+          <strong>Drop any saved Reel / Short `.mp4` here or click to upload</strong>
+          <div style="font-size:11.5px;color:var(--muted);margin-top:3px;">Extracts Whisper transcript, every cut, WPM &amp; contact sheet and links the playable MP4 automatically.</div>
+          <input id="an-file" type="file" accept="video/mp4,video/*" class="hidden" onchange="uploadMp4(this.files[0])">
+        </div>
+        <div class="row" style="align-items:flex-end;">
+          <div style="flex:2;min-width:230px;"><label>Or Paste Public Short / TikTok / X / Local Path</label><input id="an-source" type="text" placeholder="https://youtube.com/shorts/...  or  C:\path\to\reel.mp4"></div>
+          <div style="width:115px;"><label>Whisper</label><select id="an-model"><option value="tiny">tiny</option><option value="base">base</option><option value="small" selected>small</option></select></div>
+          <div style="width:130px;"><label>Cut Threshold</label><select id="an-thresh"><option value="0.28" selected>0.28 Normal</option><option value="0.18">0.18 Sensitive</option><option value="0.40">0.40 Strict</option></select></div>
+          <div style="width:95px;"><label>Lang</label><input id="an-lang" type="text" placeholder="auto/hi/en"></div>
+          <button class="btn" id="btn-an-run" onclick="runAnalyzer()">Analyze</button>
+        </div>
+        <div id="an-job-wrap" class="hidden" style="margin-top:8px;">
+          <div class="row" style="justify-content:space-between;">
+            <strong style="font-size:12px;">Video Dissector Job</strong>
+            <button class="btn danger sm" onclick="cancelTrackedJob(ACTIVE_AN_JOB)">Stop Job</button>
+          </div>
+          <div id="an-job-box" class="logbox"></div>
+        </div>
+      </div>
+
+      <div class="grid-2" style="grid-template-columns: 260px 1fr;">
+        <div class="card" style="padding:10px;">
+          <div class="row" style="justify-content:space-between;margin-bottom:8px;">
+            <strong style="font-size:12.5px;">Analyzed Videos</strong>
+            <button class="btn ghost sm" onclick="loadAnalyzerList()">Refresh</button>
+          </div>
+          <div id="an-list" class="node-list"></div>
+        </div>
+        <div id="an-detail" class="card">
+          <h3 style="margin:0 0 6px 0;">Select or Analyze a Video</h3>
+          <p style="color:var(--muted);margin:0;">Playable video, every cut frame, WPM, opening 3s hook words, and contact sheet will render here.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- PLAYABLE REEL WINDOW MODAL -->
+<div id="reel-modal" class="modal hidden" onclick="if(event.target===this)closeReelModal()">
+  <div class="modal-card reel-modal-card" id="reel-modal-body"></div>
+</div>
+
+<!-- ADD REEL MODAL -->
+<div id="add-modal" class="modal hidden" onclick="if(event.target===this)this.classList.add('hidden')">
+  <div class="modal-card">
+    <div class="row" style="justify-content:space-between;margin-bottom:12px;">
+      <h3 style="margin:0;">Add Creator or Reel to Studio</h3>
+      <button class="btn ghost sm" onclick="document.getElementById('add-modal').classList.add('hidden')">Close</button>
+    </div>
+    <div class="grid-2" style="gap:10px;">
+      <div><label>Handle</label><input id="add-handle" type="text" placeholder="@creator"></div>
+      <div><label>Name / Title</label><input id="add-name" type="text" placeholder="Creator Name"></div>
+      <div><label>Workflow</label>
+        <select id="add-wf">
+          <option value="competitor">Way 1 · Tracked Creator</option>
+          <option value="niche">Way 2 · Niche Search</option>
+          <option value="baseline">My Brand Baseline</option>
+        </select>
+      </div>
+      <div><label>Cluster</label>
+        <select id="add-cat">
+          <option value="Breakout (<10K)">Breakout (&lt;10K)</option>
+          <option value="Viral Benchmark">Viral Benchmark</option>
+          <option value="Format & Positioning">Format &amp; Positioning</option>
+          <option value="My Brand (@xditsmedia)">My Brand (@xditsmedia)</option>
+        </select>
+      </div>
+      <div><label>Niche</label><input id="add-niche" type="text" placeholder="e.g. AI Motion Graphics"></div>
+      <div><label>Followers</label><input id="add-flw" type="number" value="1500"></div>
+      <div><label>Creator Median Views</label><input id="add-med" type="number" value="1000"></div>
+      <div><label>This Reel Views</label><input id="add-views" type="number" value="25000"></div>
+      <div><label>Comments</label><input id="add-comm" type="number" value="40"></div>
+      <div><label>Profile URL</label><input id="add-purl" type="text" placeholder="https://www.instagram.com/..."></div>
+      <div><label>Reel / Short URL</label><input id="add-rurl" type="text" placeholder="https://www.instagram.com/reel/... or youtube.com/shorts/..."></div>
+      <div><label>Format Style</label><input id="add-fmt" type="text" placeholder="50/50 Split + Kinetic Subs"></div>
+    </div>
+    <div style="margin-top:10px;"><label>Hook Line (Spoken or On-Screen)</label><input id="add-hook" type="text" placeholder="Exact first line…"></div>
+    <div class="grid-2" style="gap:10px;margin-top:10px;">
+      <div><label>Stop-Scrolling Words (comma separated)</label><input id="add-words" type="text" placeholder="secret, 220x, Free"></div>
+      <div><label>Replication &amp; Editing Takeaway</label><input id="add-pitch" type="text"></div>
+      <div><label>What Is Working</label><textarea id="add-doing" rows="2"></textarea></div>
+      <div><label>Gap / Improvement Notes</label><textarea id="add-lack" rows="2"></textarea></div>
+    </div>
+    <div class="row" style="justify-content:space-between;margin-top:14px;">
+      <button class="btn ghost sm" onclick="document.getElementById('add-modal').classList.add('hidden');openBulkModal()">Switch to Bulk Import →</button>
+      <button class="btn" onclick="submitNewCreator()">Score &amp; Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- BULK IMPORT MODAL -->
+<div id="bulk-modal" class="modal hidden" onclick="if(event.target===this)this.classList.add('hidden')">
+  <div class="modal-card">
+    <div class="row" style="justify-content:space-between;margin-bottom:12px;">
+      <h3 style="margin:0;">Bulk Import Creators (Handles, URLs, or TSV)</h3>
+      <button class="btn ghost sm" onclick="document.getElementById('bulk-modal').classList.add('hidden')">Close</button>
+    </div>
+    <div class="grid-2" style="gap:10px;margin-bottom:10px;">
+      <div><label>Default Cluster</label>
+        <select id="bulk-cat">
+          <option value="Breakout (<10K)">Breakout (&lt;10K)</option>
+          <option value="Viral Benchmark">Viral Benchmark</option>
+          <option value="Format & Positioning">Format &amp; Positioning</option>
+        </select>
+      </div>
+      <div><label>Niche Tag</label><input id="bulk-niche" type="text" placeholder="e.g. AI Motion Graphics"></div>
+    </div>
+    <label>Paste @handles / IG Reel URLs / YT Shorts URLs (one per line) OR Tab-Separated Rows (account, followers, median, views, hook)</label>
+    <textarea id="bulk-text" rows="7" placeholder="https://www.instagram.com/leadgenman/reel/DeYcUI8N3ho/&#10;https://www.youtube.com/@vanemotion/shorts&#10;@somecreator	2400	900	42000	Nobody tells you why founder reels flop"></textarea>
+    <div class="row" style="justify-content:flex-end;margin-top:12px;">
+      <button class="btn" id="btn-bulk-run" onclick="submitBulkImport()">Import &amp; Score All</button>
+    </div>
+  </div>
+</div>
+
+<!-- RESEARCH SKILLS & DOCS MODAL -->
+<div id="docs-modal" class="modal hidden" onclick="if(event.target===this)this.classList.add('hidden')">
+  <div class="modal-card">
+    <div class="row" style="justify-content:space-between;margin-bottom:12px;">
+      <h3 style="margin:0;">Research Skills, Brand Voice &amp; Audit Notes</h3>
+      <button class="btn ghost sm" onclick="document.getElementById('docs-modal').classList.add('hidden')">Close</button>
+    </div>
+    <div class="grid-2" style="gap:10px;margin-bottom:14px;">
+      <div class="block" style="margin:0;">
+        <h4>Stage 1 Skill · Niche Radar</h4>
+        <div><strong>last30days-skill</strong> (<code>repos\last30days-skill\skills\last30days\SKILL.md</code>) — Reddit, YouTube, HN, X &amp; web topic discovery + <code>--discover</code> gaps.</div>
+      </div>
+      <div class="block" style="margin:0;">
+        <h4>Stage 2 Skill · IG Hooks &amp; Outliers</h4>
+        <div><strong>instagram-agent-skill</strong> (<code>repos\instagram-agent-skill\skills</code>) — <code>swipe.py</code>, <code>hookscore.py</code>, 26 formulas, <code>beats.py</code>, <code>detect.py</code>.</div>
+      </div>
+      <div class="block" style="margin:0;">
+        <h4>Stage 3 Skill · Video Dissector</h4>
+        <div><strong>analyzer-skill</strong> (<code>repos\analyzer-skill\skills\analyzer\SKILL.md</code>) — <code>fetch.py</code>, <code>transcribe.py</code>, <code>shots.py</code>, <code>words.py</code>, <code>rough_cut.py</code>.</div>
+      </div>
+      <div class="block" style="margin:0;">
+        <h4>Research Audit Briefs</h4>
+        <div id="pdf-links" class="row" style="margin-top:4px;"></div>
+      </div>
+    </div>
+    <div style="margin-bottom:14px;">
+      <div class="row" style="justify-content:space-between;margin-bottom:4px;">
+        <label style="margin:0;">Creator Voice Profile (workspace\instagram\voice.md)</label>
+        <button class="btn sm" onclick="saveVoice()">Save Voice</button>
+      </div>
+      <textarea id="voice-md" rows="5" placeholder="How you speak on camera, pacing rules, banned AI slop words…"></textarea>
+    </div>
+    <div>
+      <label>Isolated Cluster SKILL.md (H:\viral radar\SKILL.md)</label>
+      <div id="skill-md-view" class="md-view" style="max-height:240px;">Loading…</div>
+    </div>
+  </div>
+</div>
+
+<div id="lightbox" class="modal hidden" onclick="this.classList.add('hidden')">
+  <img id="lightbox-img" src="" alt="Preview">
+</div>
+
+<script>
+let CREATORS = [];
+let NICHE_QUERIES = [];
+let IG_CACHE = { hooks: [], hooks_rules: [] };
+
+let WORKFLOW_MODE = localStorage.getItem('vr_wf_mode') || 'competitor'; // 'competitor' | 'niche'
+let ACTIVE_NICHE_QUERY = localStorage.getItem('vr_active_niche') || '';
+let SHOW_ALL_SAVED = false;
+let PLATFORM_FILTER = 'all'; // 'all' | 'instagram' | 'youtube' | 'playable'
+let ACTIVE_CAT = 'All';
+let SELECTED_ID = '';
+let REEL_MODAL_ID = '';
+let POLLERS = {};
+let ACTIVE_WF_JOB = '';
+let ACTIVE_RADAR_JOB = '';
+let ACTIVE_AN_JOB = '';
+
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function fmtNum(n) {
+  n = Number(n || 0);
+  if (n >= 1000000) return (n / 1000000).toFixed(1).replace(/\.0$/,'') + 'M';
+  if (n >= 1000) return (n / 1000).toFixed(1).replace(/\.0$/,'') + 'K';
+  return String(n);
+}
+function mdToHtml(md) {
+  const lines = String(md || '').split(/\r?\n/);
+  let html = '', inList = false;
+  for (let raw of lines) {
+    let line = esc(raw);
+    line = line.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/`([^`]+)`/g, '<code>$1</code>');
+    line = line.replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank">$1</a>');
+    if (/^###\s+/.test(line)) { if (inList) { html += '</ul>'; inList=false; } html += `<h3>${line.replace(/^###\s+/,'')}</h3>`; }
+    else if (/^##\s+/.test(line)) { if (inList) { html += '</ul>'; inList=false; } html += `<h2>${line.replace(/^##\s+/,'')}</h2>`; }
+    else if (/^#\s+/.test(line)) { if (inList) { html += '</ul>'; inList=false; } html += `<h1>${line.replace(/^#\s+/,'')}</h1>`; }
+    else if (/^[-*]\s+/.test(line)) { if (!inList) { html += '<ul>'; inList=true; } html += `<li>${line.replace(/^[-*]\s+/,'')}</li>`; }
+    else if (!line.trim()) { if (inList) { html += '</ul>'; inList=false; } html += '<div style="height:6px;"></div>'; }
+    else { if (inList) { html += '</ul>'; inList=false; } html += `<p style="margin:3px 0;">${line}</p>`; }
+  }
+  if (inList) html += '</ul>';
+  return html;
+}
+
+function setTheme(t) {
+  document.documentElement.setAttribute('data-theme', t);
+  localStorage.setItem('vr_theme', t);
+  document.getElementById('btn-light').classList.toggle('active', t === 'light');
+  document.getElementById('btn-dark').classList.toggle('active', t === 'dark');
+}
+setTheme(localStorage.getItem('vr_theme') || 'light');
+
+function showTab(name, btn) {
+  ['map','cards','radar','lab'].forEach(k => document.getElementById('view-' + k).classList.add('hidden'));
+  document.getElementById('view-' + name).classList.remove('hidden');
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  if (btn) btn.classList.add('active');
+  document.getElementById('workflow-bar').classList.toggle('hidden', name !== 'map' && name !== 'cards');
+  if (name === 'map') requestAnimationFrame(drawMapWires);
+}
+window.addEventListener('resize', () => {
+  const m = document.getElementById('view-map');
+  if (m && !m.classList.contains('hidden')) drawMapWires();
+});
+function showLabSub(name, btn) {
+  ['hook','script','video'].forEach(k => document.getElementById('lab-' + k).classList.add('hidden'));
+  document.getElementById('lab-' + name).classList.remove('hidden');
+  ['hook','script','video'].forEach(k => document.getElementById('lab-btn-' + k).className = (k===name ? 'btn sm' : 'btn ghost sm'));
+}
+function openAddModal() { document.getElementById('add-modal').classList.remove('hidden'); }
+function openBulkModal() { document.getElementById('bulk-modal').classList.remove('hidden'); }
+function openDocsModal() { document.getElementById('docs-modal').classList.remove('hidden'); }
+function openLightbox(src) { document.getElementById('lightbox-img').src = src; document.getElementById('lightbox').classList.remove('hidden'); }
+
+function showWfBanner(msg, type = 'info') {
+  const el = document.getElementById('wf-banner');
+  if (!msg) { el.classList.add('hidden'); return; }
+  el.className = 'status-banner' + (type === 'err' ? ' err' : (type === 'ok' ? ' ok' : ''));
+  el.innerHTML = `<span>${esc(msg)}</span><button class="btn ghost sm" onclick="this.parentElement.classList.add('hidden')">Dismiss</button>`;
+}
+
+async function api(url, opts = {}, timeoutMs = 35000) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const r = await fetch(url, { cache: 'no-store', ...opts, signal: ctrl.signal });
+    const txt = await r.text();
+    let j = {};
+    try { j = txt ? JSON.parse(txt) : {}; } catch { j = { error: txt || `HTTP ${r.status}` }; }
+    if (!r.ok) throw new Error(j.error || `Request failed (${r.status})`);
+    return j;
+  } catch (err) {
+    if (err.name === 'AbortError') throw new Error('Request timed out — please retry or refresh.');
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/* ---- WORKFLOW SCOPING ---- */
+function getScopedCreators() {
+  let list = CREATORS.slice();
+  if (!SHOW_ALL_SAVED) {
+    if (WORKFLOW_MODE === 'competitor') {
+      list = list.filter(x => x.workflow === 'competitor' || x.workflow === 'baseline');
+    } else {
+      if (ACTIVE_NICHE_QUERY) {
+        const q = ACTIVE_NICHE_QUERY.toLowerCase();
+        list = list.filter(x => x.workflow === 'niche' && (x.search_query || '').toLowerCase() === q);
+      } else {
+        list = [];
+      }
+    }
+  }
+  if (PLATFORM_FILTER === 'instagram') {
+    list = list.filter(x => x.platform === 'instagram' || x.platform === 'both' || x.ig_handle);
+  } else if (PLATFORM_FILTER === 'youtube') {
+    list = list.filter(x => x.platform === 'youtube' || x.platform === 'both');
+  } else if (PLATFORM_FILTER === 'playable') {
+    list = list.filter(x => x.playable_kind === 'local' || x.playable_kind === 'youtube');
+  }
+  return list;
+}
+
+function setWorkflowMode(mode) {
+  WORKFLOW_MODE = mode;
+  SHOW_ALL_SAVED = false;
+  localStorage.setItem('vr_wf_mode', mode);
+  if (mode === 'niche' && !ACTIVE_NICHE_QUERY && NICHE_QUERIES.length) {
+    ACTIVE_NICHE_QUERY = NICHE_QUERIES[0];
+    localStorage.setItem('vr_active_niche', ACTIVE_NICHE_QUERY);
+  }
+  if (mode === 'niche' && ACTIVE_NICHE_QUERY) {
+    document.getElementById('niche-input').value = ACTIVE_NICHE_QUERY;
+  }
+  updateWorkflowUI();
+  renderAllViews();
+}
+
+function selectNicheQuery(q) {
+  WORKFLOW_MODE = 'niche';
+  SHOW_ALL_SAVED = false;
+  ACTIVE_NICHE_QUERY = q;
+  localStorage.setItem('vr_wf_mode', 'niche');
+  localStorage.setItem('vr_active_niche', q);
+  document.getElementById('niche-input').value = q;
+  updateWorkflowUI();
+  renderAllViews();
+}
+
+function setScopeAll(all) {
+  SHOW_ALL_SAVED = all;
+  updateWorkflowUI();
+  renderAllViews();
+}
+
+function setPlatformFilter(plat, btn) {
+  PLATFORM_FILTER = plat;
+  ['all','instagram','youtube','playable'].forEach(p => {
+    const el = document.getElementById('plat-' + p);
+    if (el) el.className = (p === plat ? 'btn sm' : 'btn ghost sm');
+  });
+  renderAllViews();
+}
+
+function updateWorkflowUI() {
+  document.getElementById('wf-btn-competitor').classList.toggle('active', WORKFLOW_MODE === 'competitor');
+  document.getElementById('wf-btn-niche').classList.toggle('active', WORKFLOW_MODE === 'niche');
+  document.getElementById('wf-panel-competitor').classList.toggle('hidden', WORKFLOW_MODE !== 'competitor');
+  document.getElementById('wf-panel-niche').classList.toggle('hidden', WORKFLOW_MODE !== 'niche');
+
+  document.getElementById('scope-btn-active').className = !SHOW_ALL_SAVED ? 'btn sm' : 'btn ghost sm';
+  document.getElementById('scope-btn-all').className = SHOW_ALL_SAVED ? 'btn sm' : 'btn ghost sm';
+
+  const compCnt = CREATORS.filter(x => x.workflow === 'competitor' || x.workflow === 'baseline').length;
+  const nicheCnt = CREATORS.filter(x => x.workflow === 'niche').length;
+  document.getElementById('cnt-comp').textContent = compCnt;
+  document.getElementById('cnt-niche').textContent = nicheCnt;
+  document.getElementById('cnt-all').textContent = CREATORS.length;
+
+  const nhRow = document.getElementById('niche-history-row');
+  if (NICHE_QUERIES.length) {
+    nhRow.innerHTML = `<span style="font-size:11px;color:var(--muted);font-weight:700;">SEARCHED NICHES:</span>` +
+      NICHE_QUERIES.map(q => {
+        const act = WORKFLOW_MODE === 'niche' && !SHOW_ALL_SAVED && ACTIVE_NICHE_QUERY.toLowerCase() === q.toLowerCase();
+        return `<button class="btn ${act ? 'sm' : 'ghost sm'}" onclick="selectNicheQuery('${esc(q)}')">${esc(q)}</button>`;
+      }).join('');
+  } else {
+    nhRow.innerHTML = `<span style="font-size:11.5px;color:var(--muted);">Try a niche: </span>` +
+      ['personal branding founders india', 'ai motion graphics', 'real estate coaching'].map(ex =>
+        `<button class="btn ghost sm" onclick="document.getElementById('niche-input').value='${esc(ex)}';runNicheWorkflow()">${esc(ex)}</button>`
+      ).join('');
+  }
+}
+
+function updateKPIs(scoped) {
+  document.getElementById('hdr-cnt').textContent = `${scoped.length}/${CREATORS.length}`;
+  document.getElementById('k-total').textContent = scoped.length;
+  document.getElementById('k-leads').textContent = scoped.filter(x => x.category === 'Breakout (<10K)').length;
+  const maxOut = Math.max(0, ...scoped.map(x => Number(x.outlier || 0)));
+  document.getElementById('k-maxout').textContent = maxOut ? maxOut.toFixed(1) + 'x' : '—';
+
+  const lbl = SHOW_ALL_SAVED
+    ? `Showing: All Saved (${scoped.length})`
+    : (WORKFLOW_MODE === 'competitor'
+        ? `Showing: Way 1 · Tracked Creators & Benchmarks (${scoped.length})`
+        : (ACTIVE_NICHE_QUERY
+            ? `Showing: Way 2 · Niche "${ACTIVE_NICHE_QUERY}" (${scoped.length})`
+            : `Way 2 · Niche Workflow (Write a niche above to search)`));
+  document.getElementById('scope-summary').textContent = lbl;
+}
+
+function renderAllViews() {
+  const scoped = getScopedCreators();
+  updateKPIs(scoped);
+  renderMap(scoped);
+  renderCards(scoped);
+  if (!scoped.length) {
+    SELECTED_ID = '';
+    document.getElementById('node-inspector').innerHTML = WORKFLOW_MODE === 'niche' && !SHOW_ALL_SAVED
+      ? `<div style="padding:12px 4px;">
+           <h3 style="margin:0 0 6px 0;">Way 2 · Niche Search Radar</h3>
+           <p style="color:var(--muted);margin:0;">Type any niche in the bar above and click <strong>Search Niche</strong>. Only creators &amp; Shorts/Reels discovered for your searched niche will be listed here.</p>
+         </div>`
+      : `<div style="color:var(--muted);font-size:12.5px;">No creators match the current filter.</div>`;
+  } else {
+    const keep = scoped.find(x => x.id === SELECTED_ID) || scoped[0];
+    selectNodeById(keep.id, scoped);
+  }
+}
+
+async function loadStatus() {
+  const s = await api('/api/status');
+  document.getElementById('k-radar').textContent = s.radar_count;
+  document.getElementById('k-an').textContent = s.analysis_count;
+  document.getElementById('env-badge').textContent =
+    (s.python_ok && s.ffmpeg_ok && s.ytdlp_ok) ? 'Engine: Ready' : 'Check Engine';
+  const pdfEl = document.getElementById('pdf-links');
+  pdfEl.innerHTML = s.pdfs.length ? s.pdfs.map(p =>
+    `<a class="btn ghost sm" target="_blank" href="/api/pdf?name=${encodeURIComponent(p.name)}">${esc(p.name)} (${p.size_kb} KB) ↗</a>`
+  ).join('') : '<span style="color:var(--muted);">No external PDF briefs linked.</span>';
+}
+
+async function loadCreators() {
+  const d = await api('/api/creators');
+  CREATORS = d.items || [];
+  NICHE_QUERIES = d.niche_queries || [];
+  if (WORKFLOW_MODE === 'niche' && ACTIVE_NICHE_QUERY && !NICHE_QUERIES.some(q => q.toLowerCase() === ACTIVE_NICHE_QUERY.toLowerCase())) {
+    ACTIVE_NICHE_QUERY = NICHE_QUERIES[0] || '';
+  }
+  updateWorkflowUI();
+  renderAllViews();
+  document.getElementById('last-sync-badge').textContent = 'Synced ' + new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+}
+
+function renderMap(scoped) {
+  scoped = scoped || getScopedCreators();
+  const groups = [
+    { key: 'Breakout (<10K)', title: 'Breakout Micro-Creators (<10K)', sub: 'Sub-10K Accounts Hitting Outlier Views' },
+    { key: 'Viral Benchmark', title: 'Viral & Motion Benchmarks', sub: 'High-Outlier Hooks & Visual Formats' },
+    { key: 'Format & Positioning', title: 'Format & Storytelling Study', sub: 'Framing, Proof Splits & Narrative Structure' },
+    { key: 'My Brand (@xditsmedia)', title: 'Channel Baseline (@xditsmedia)', sub: 'Top Pinned vs Latest Reel' },
+  ];
+  const visibleGroups = groups.filter(g => scoped.some(x => x.category === g.key) || WORKFLOW_MODE === 'competitor');
+  if (!visibleGroups.length) {
+    document.getElementById('map-clusters').innerHTML = `
+      <div class="cluster-box" style="grid-column:1 / -1;text-align:center;padding:28px;">
+        <strong>No creators listed yet for this view.</strong>
+        <div style="color:var(--muted);margin-top:6px;">Use <strong>Way 2 · Niche Search</strong> above to discover live creators &amp; playable Reels, or switch to <strong>Way 1 · Competitors</strong>.</div>
+      </div>`;
+    requestAnimationFrame(drawMapWires);
+    return;
+  }
+
+  document.getElementById('map-clusters').innerHTML = visibleGroups.map(g => {
+    const nodes = scoped.filter(x => x.category === g.key).sort((a,b) => (b.fit_score||0) - (a.fit_score||0));
+    const hasSel = nodes.some(n => n.id === SELECTED_ID);
+    return `<div class="cluster-box ${hasSel ? 'active-cluster' : ''}" data-cat="${esc(g.key)}">
+      <div class="cluster-hdr">
+        <div><h3>${esc(g.title)}</h3><div style="font-size:11px;color:var(--muted);">${esc(g.sub)}</div></div>
+        <span class="pill">${nodes.length}</span>
+      </div>
+      <div class="node-list">
+        ${nodes.length ? nodes.map(n => `
+          <div class="map-node ${n.id===SELECTED_ID?'active':''}" onclick="selectNodeById('${esc(n.id)}')">
+            <div class="n-main">
+              <div class="n-handle">${n.playable_kind==='local'||n.playable_kind==='youtube' ? '▶ ' : ''}${esc(n.handle)} · ${fmtNum(n.views)}</div>
+              <div class="n-sub">${esc(n.niche)} • ${fmtNum(n.followers)} flw${n.ig_handle && n.platform!=='instagram' ? ' • IG @'+esc(n.ig_handle) : ''}</div>
+            </div>
+            <div class="n-scores">
+              <span class="pill">${n.outlier}x</span>
+              <span class="pill solid">${n.fit_score}</span>
+            </div>
+          </div>
+        `).join('') : '<div style="font-size:11.5px;color:var(--muted);padding:4px;">None in current filter.</div>'}
+      </div>
+    </div>`;
+  }).join('');
+  requestAnimationFrame(drawMapWires);
+}
+
+function drawMapWires() {
+  const canvas = document.querySelector('.map-canvas');
+  const svg = document.getElementById('map-wires');
+  const hub = document.querySelector('.hub-center');
+  if (!canvas || !svg || !hub) return;
+  const cRect = canvas.getBoundingClientRect();
+  if (!cRect.width || !cRect.height) return;
+  svg.setAttribute('viewBox', `0 0 ${cRect.width} ${cRect.height}`);
+  const hRect = hub.getBoundingClientRect();
+  const hx = hRect.left - cRect.left + hRect.width / 2;
+  const hy = hRect.bottom - cRect.top;
+  const paths = [];
+  canvas.querySelectorAll('.cluster-box').forEach(box => {
+    const bRect = box.getBoundingClientRect();
+    const bx = bRect.left - cRect.left + bRect.width / 2;
+    const by = bRect.top - cRect.top;
+    const midY = hy + (by - hy) * 0.45;
+    const isAct = box.classList.contains('active-cluster');
+    const stroke = isAct ? 'var(--ink)' : 'var(--line-strong)';
+    const opacity = isAct ? '0.85' : '0.25';
+    const sw = isAct ? '2' : '1.2';
+    const dash = isAct ? '' : 'stroke-dasharray="4 4"';
+    paths.push(`<path d="M ${hx.toFixed(1)} ${hy.toFixed(1)} C ${hx.toFixed(1)} ${midY.toFixed(1)}, ${bx.toFixed(1)} ${midY.toFixed(1)}, ${bx.toFixed(1)} ${by.toFixed(1)}" fill="none" stroke="${stroke}" stroke-opacity="${opacity}" stroke-width="${sw}" ${dash}/>`);
+    paths.push(`<circle cx="${bx.toFixed(1)}" cy="${by.toFixed(1)}" r="${isAct ? 3.5 : 2.5}" fill="${stroke}" fill-opacity="${opacity}"/>`);
+  });
+  paths.push(`<circle cx="${hx.toFixed(1)}" cy="${hy.toFixed(1)}" r="3.5" fill="var(--ink)" fill-opacity="0.75"/>`);
+  svg.innerHTML = paths.join('');
+}
+
+/* ---- PLAYABLE REEL RENDERER ---- */
+function buildPlayableReelHtml(n, compact = true) {
+  const fileInputId = compact ? `mp4-up-${n.id}` : `mp4-modal-${n.id}`;
+  let mediaHtml = '';
+  let statusTxt = '';
+
+  if (n.local_video) {
+    const src = `/media/analyzer/${encodeURIComponent(n.local_video)}`;
+    mediaHtml = `<video controls playsinline preload="metadata" src="${src}"></video>`;
+    statusTxt = `Playing local MP4 (${esc(n.local_video)})`;
+  } else if (n.yt_id) {
+    const embedUrl = `https://www.youtube.com/embed/${encodeURIComponent(n.yt_id)}?rel=0&playsinline=1`;
+    mediaHtml = `<iframe src="${embedUrl}" title="${esc(n.name)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>`;
+    statusTxt = 'Playing live YouTube Short embed';
+  } else {
+    mediaHtml = `
+      <div class="reel-ig-fallback" ondragover="event.preventDefault()" ondrop="handleCreatorMp4Drop(event, '${esc(n.id)}')">
+        <div class="pill" style="background:#18181b;color:#fff;border-color:#3f3f46;">Instagram Reel</div>
+        <div style="font-size:13px;font-weight:700;max-width:220px;">"${esc((n.hook || n.name || '').slice(0, 95))}"</div>
+        <div style="font-size:11px;color:#a1a1aa;max-width:220px;">
+          IG blocks iframe embeds directly. Try fetching MP4, drop a saved <code>.mp4</code> here, or open the Mini-Window:
+        </div>
+        <div class="row" style="justify-content:center;">
+          ${n.reel_url ? `<button class="btn sm" style="background:#fff;color:#09090b;border-color:#fff;" onclick="fetchCreatorVideo('${esc(n.id)}', this)">⬇ Fetch MP4</button>` : ''}
+          ${n.reel_url ? `<button class="btn sm ghost" style="color:#fff;border-color:#52525b;" onclick="openIgPopup('${esc(n.reel_url)}')">▶ IG Mini-Window</button>` : ''}
+        </div>
+        <label style="color:#d4d4d8;cursor:pointer;text-transform:none;font-size:11px;margin-top:2px;">
+          <u>Or attach saved .mp4 to play here</u>
+          <input id="${fileInputId}" type="file" accept="video/mp4,video/*" class="hidden" onchange="attachCreatorMp4('${esc(n.id)}', this.files[0])">
+        </label>
+      </div>`;
+    statusTxt = 'IG external / attach .mp4';
+  }
+
+  return `
+    <div class="reel-stage">
+      <div class="reel-frame-9x16" style="${compact ? 'max-width:240px;' : 'max-width:320px;'}">
+        ${mediaHtml}
+      </div>
+      <div class="reel-bar">
+        <span style="color:var(--muted);">${statusTxt}</span>
+        <div class="row" style="gap:4px;">
+          ${!n.local_video && n.yt_id ? `<button class="btn ghost sm" onclick="fetchCreatorVideo('${esc(n.id)}', this)">⬇ Save MP4</button>` : ''}
+          ${compact ? `<button class="btn ghost sm" onclick="openReelModal('${esc(n.id)}')">⤢ Popout</button>` : ''}
+        </div>
+      </div>
+    </div>`;
+}
+
+function openIgPopup(url) {
+  window.open(url, 'vr_ig_reel', 'width=430,height=780,resizable=yes,scrollbars=yes');
+}
+
+async function fetchCreatorVideo(id, btn) {
+  const prev = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = 'Fetching…'; }
+  try {
+    await api('/api/creators/fetch-video', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ id })
+    }, 45000);
+    showWfBanner('MP4 downloaded & ready to play in-window!', 'ok');
+    await loadCreators();
+    if (REEL_MODAL_ID === id) openReelModal(id);
+  } catch (err) {
+    showWfBanner(err.message, 'err');
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = prev; }
+  }
+}
+
+function handleCreatorMp4Drop(e, id) {
+  e.preventDefault();
+  const f = e.dataTransfer?.files?.[0];
+  if (f) attachCreatorMp4(id, f);
+}
+
+async function attachCreatorMp4(id, file) {
+  if (!file) return;
+  try {
+    showWfBanner(`Attaching ${file.name}…`);
+    const r = await fetch(`/api/creators/attach-video?id=${encodeURIComponent(id)}`, {
+      method: 'POST',
+      headers: {'X-Filename': encodeURIComponent(file.name)},
+      body: file
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || 'Upload failed');
+    showWfBanner(`Attached ${d.local_video} — playing in-window!`, 'ok');
+    await loadCreators();
+    if (REEL_MODAL_ID === id) openReelModal(id);
+  } catch (err) {
+    showWfBanner(err.message, 'err');
+  }
+}
+
+function selectNodeById(id, scopedList) {
+  const scoped = scopedList || getScopedCreators();
+  const n = scoped.find(x => x.id === id) || CREATORS.find(x => x.id === id) || scoped[0];
+  if (!n) return;
+  SELECTED_ID = n.id;
+  renderMap(scoped);
+
+  const words = (n.stop_scroll_words || []).map(w => `<span class="pill">${esc(w)}</span>`).join('');
+  const checkBars = Object.entries(n.hook_checks || {}).map(([k, v]) =>
+    `<div class="bar-wrap"><div class="bar-lbl">${esc(k)}</div><div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, v.score)}%"></div></div><div class="bar-val">${v.score}</div></div>`
+  ).join('');
+  const stPill = n.refresh_status === 'live' || n.refresh_status === 'local_mp4'
+    ? `<span class="pill live">${esc(n.refresh_status)}</span>`
+    : `<span class="pill">${esc(n.refresh_status || 'cached')}</span>`;
+
+  document.getElementById('node-inspector').innerHTML = `
+    <div class="row" style="justify-content:space-between;align-items:flex-start;">
+      <div style="min-width:0;flex:1;">
+        <div class="row" style="gap:4px;">
+          <span class="pill">${esc(n.category)}</span>
+          <span class="pill">${esc((n.platform||'instagram').toUpperCase())}</span>
+          ${stPill}
+        </div>
+        <h3 style="margin:6px 0 2px 0;font-size:15.5px;">${esc(n.name)}</h3>
+        <div style="font-size:12px;color:var(--muted);">${esc(n.handle)} • ${esc(n.niche)}${n.ig_handle ? ` • IG: <a href="${esc(n.ig_url || 'https://www.instagram.com/'+n.ig_handle+'/')}" target="_blank"><strong>@${esc(n.ig_handle)}</strong></a>` : ''}</div>
+      </div>
+      <div class="row" style="gap:4px;">
+        <button class="btn ghost sm" title="Refresh this creator" onclick="refreshSingleCreator('${esc(n.id)}', this)">↻</button>
+        ${n.reel_url ? `<a class="btn sm" target="_blank" href="${esc(n.reel_url)}">Open ↗</a>` : ''}
+      </div>
+    </div>
+
+    ${buildPlayableReelHtml(n, true)}
+
+    <div class="score-row">
+      <div class="score-box"><div class="sv">${n.outlier}x</div><div class="sk">Outlier Ratio</div></div>
+      <div class="score-box"><div class="sv">${n.hook_score}</div><div class="sk">Hook (${esc(n.hook_verdict)})</div></div>
+      <div class="score-box"><div class="sv">${n.fit_score}/100</div><div class="sk">Research Score</div></div>
+    </div>
+
+    <div class="block">
+      <h4>Stats Snapshot ${n.last_refreshed ? `• Refreshed ${esc(n.last_refreshed)}` : ''}</h4>
+      <div class="mono">Followers: <strong>${fmtNum(n.followers)}</strong> · Median: <strong>${fmtNum(n.median_views)}</strong> · Views: <strong>${fmtNum(n.views)}</strong> · Comments: <strong>${fmtNum(n.comments)}</strong> (${n.engagement_pct}%)</div>
+      ${n.refresh_note ? `<div style="font-size:11px;color:var(--muted);margin-top:3px;">${esc(n.refresh_note)}</div>` : ''}
+    </div>
+
+    <div class="block">
+      <h4>Format &amp; Hook Formula (${n.formula_id ? '#'+n.formula_id+' ' : ''}${esc(n.formula)})</h4>
+      <div><strong>Format:</strong> ${esc(n.format)}</div>
+      <div style="margin-top:4px;"><strong>Hook:</strong> "${esc(n.hook)}"</div>
+      ${checkBars ? `<div style="margin-top:8px;">${checkBars}</div>` : ''}
+      ${words ? `<div class="chips">${words}</div>` : ''}
+    </div>
+
+    <div class="block"><h4>What Is Working</h4><div>${esc(n.doing)}</div></div>
+    <div class="block"><h4>Content Gap &amp; Critique</h4><div>${esc(n.lacking)}</div></div>
+    <div class="block" style="border-color:var(--line-strong);"><h4>Replication &amp; Editing Takeaway</h4><div>${esc(n.pitch_angle)}</div></div>
+
+    <div class="row" style="margin-top:10px;">
+      <button class="btn ghost sm" onclick="sendSelectedToHookLab()">Test Hook →</button>
+      ${n.profile_url ? `<a class="btn ghost sm" target="_blank" href="${esc(n.profile_url)}">Profile ↗</a>` : ''}
+      ${n.analysis_name ? `<button class="btn sm" onclick="openAnalysisFromCreator('${esc(n.analysis_name)}')">View Dissection →</button>`
+        : (n.reel_url || n.local_video ? `<button class="btn ghost sm" onclick="sendSelectedToDissector()">Analyze Cuts →</button>` : '')}
+      <button class="btn danger sm" style="margin-left:auto;" onclick="deleteCreator('${esc(n.id)}')">Delete</button>
+    </div>
+  `;
+}
+
+function openReelModal(id) {
+  const scoped = getScopedCreators();
+  const list = scoped.length ? scoped : CREATORS;
+  const idx = list.findIndex(x => x.id === id);
+  const n = (idx >= 0 ? list[idx] : CREATORS.find(x => x.id === id)) || list[0];
+  if (!n) return;
+  REEL_MODAL_ID = n.id;
+  const prevId = idx > 0 ? list[idx - 1].id : '';
+  const nextId = idx >= 0 && idx < list.length - 1 ? list[idx + 1].id : '';
+
+  document.getElementById('reel-modal-body').innerHTML = `
+    <div>${buildPlayableReelHtml(n, false)}</div>
+    <div>
+      <div class="row" style="justify-content:space-between;margin-bottom:8px;">
+        <div class="row" style="gap:4px;">
+          <button class="btn ghost sm" ${prevId ? '' : 'disabled'} onclick="openReelModal('${esc(prevId)}')">← Prev</button>
+          <button class="btn ghost sm" ${nextId ? '' : 'disabled'} onclick="openReelModal('${esc(nextId)}')">Next →</button>
+        </div>
+        <button class="btn ghost sm" onclick="closeReelModal()">Close</button>
+      </div>
+      <span class="pill">${esc(n.category)}</span> <span class="pill">${esc((n.platform||'instagram').toUpperCase())}</span>
+      <h2 style="margin:6px 0 2px 0;font-size:18px;">${esc(n.name)}</h2>
+      <div style="font-size:12.5px;color:var(--muted);margin-bottom:10px;">${esc(n.handle)} • ${esc(n.niche)}${n.ig_handle ? ` • IG @${esc(n.ig_handle)}` : ''}</div>
+      <div class="score-row">
+        <div class="score-box"><div class="sv">${n.outlier}x</div><div class="sk">Outlier</div></div>
+        <div class="score-box"><div class="sv">${n.hook_score}</div><div class="sk">Hook (${esc(n.hook_verdict)})</div></div>
+        <div class="score-box"><div class="sv">${n.fit_score}/100</div><div class="sk">Research</div></div>
+      </div>
+      <div class="block"><div class="mono">Followers: <strong>${fmtNum(n.followers)}</strong> · Median: <strong>${fmtNum(n.median_views)}</strong> · Views: <strong>${fmtNum(n.views)}</strong></div></div>
+      <div class="block"><h4>Hook (${n.formula_id ? '#'+n.formula_id+' ' : ''}${esc(n.formula)})</h4><div>"${esc(n.hook)}"</div></div>
+      <div class="block"><h4>What Is Working</h4><div>${esc(n.doing)}</div></div>
+      <div class="block"><h4>Content Gap &amp; Critique</h4><div>${esc(n.lacking)}</div></div>
+      <div class="block"><h4>Replication Takeaway</h4><div>${esc(n.pitch_angle)}</div></div>
+      <div class="row" style="margin-top:10px;">
+        <button class="btn ghost sm" onclick="refreshSingleCreator('${esc(n.id)}', this)">↻ Refresh Stats</button>
+        <button class="btn sm" onclick="closeReelModal();SELECTED_ID='${esc(n.id)}';sendSelectedToDissector()">Analyze Cuts &amp; WPM →</button>
+        ${n.reel_url ? `<a class="btn ghost sm" target="_blank" href="${esc(n.reel_url)}">Open Original ↗</a>` : ''}
+      </div>
+    </div>
+  `;
+  document.getElementById('reel-modal').classList.remove('hidden');
+}
+
+function closeReelModal() {
+  REEL_MODAL_ID = '';
+  document.getElementById('reel-modal-body').innerHTML = '';
+  document.getElementById('reel-modal').classList.add('hidden');
+}
+
+function openAnalysisFromCreator(anName) {
+  showTab('lab', document.querySelectorAll('.tab-btn')[3]);
+  showLabSub('video', document.getElementById('lab-btn-video'));
+  readAnalysis(anName);
+}
+
+function sendSelectedToHookLab() {
+  const n = CREATORS.find(x => x.id === SELECTED_ID);
+  if (!n || !n.hook) return;
+  document.getElementById('hooks-input').value = n.hook;
+  showTab('lab', document.querySelectorAll('.tab-btn')[3]);
+  showLabSub('hook', document.getElementById('lab-btn-hook'));
+  runHooks();
+}
+
+function sendSelectedToDissector() {
+  const n = CREATORS.find(x => x.id === SELECTED_ID);
+  if (!n) return;
+  document.getElementById('an-source').value = n.local_video ? n.local_video : (n.reel_url || '');
+  showTab('lab', document.querySelectorAll('.tab-btn')[3]);
+  showLabSub('video', document.getElementById('lab-btn-video'));
+}
+
+function setCat(cat, btn) {
+  ACTIVE_CAT = cat;
+  document.querySelectorAll('#cat-pills button').forEach(b => b.className = 'btn ghost sm');
+  btn.className = 'btn sm';
+  renderCards();
+}
+
+function renderCards(scoped) {
+  scoped = scoped || getScopedCreators();
+  const q = (document.getElementById('card-search').value || '').toLowerCase();
+  const sort = document.getElementById('card-sort').value;
+  let list = scoped.filter(c => {
+    if (ACTIVE_CAT !== 'All' && c.category !== ACTIVE_CAT) return false;
+    if (!q) return true;
+    return [c.handle, c.name, c.niche, c.hook, c.doing, c.lacking, c.ig_handle].join(' ').toLowerCase().includes(q);
+  });
+  list.sort((a,b) => {
+    if (sort === 'outlier') return b.outlier - a.outlier;
+    if (sort === 'hook') return b.hook_score - a.hook_score;
+    if (sort === 'views') return b.views - a.views;
+    if (sort === 'followers_asc') return a.followers - b.followers;
+    return (b.fit_score||0) - (a.fit_score||0);
+  });
+
+  if (!list.length) {
+    document.getElementById('cards-grid').innerHTML = `<div class="card" style="grid-column:1 / -1;text-align:center;padding:28px;color:var(--muted);">
+      No creators in this view. ${WORKFLOW_MODE === 'niche' && !SHOW_ALL_SAVED ? 'Write a niche above and click <strong>Search Niche</strong>.' : 'Adjust filters or pull a competitor above.'}
+    </div>`;
+    return;
+  }
+
+  document.getElementById('cards-grid').innerHTML = list.map(c => `
+    <div class="reel-card">
+      <div class="row" style="justify-content:space-between;align-items:flex-start;">
+        <div>
+          <span class="pill">${esc(c.category)}</span>
+          <span class="pill">${c.playable_kind==='local' ? 'MP4 Ready' : (c.yt_id ? 'YT Short' : 'IG Reel')}</span>
+          <div style="font-weight:800;font-size:14px;margin-top:4px;">${esc(c.handle)} · ${fmtNum(c.followers)} flw</div>
+          <div style="font-size:11.5px;color:var(--muted);">${esc(c.niche)}${c.ig_handle && c.platform!=='instagram' ? ` • IG @${esc(c.ig_handle)}` : ''}</div>
+        </div>
+        <div class="row" style="gap:4px;">
+          <span class="pill">${c.outlier}x</span>
+          <span class="pill solid">Fit ${c.fit_score}</span>
+        </div>
+      </div>
+      ${c.thumbnail_url ? `
+        <div class="card-thumb-wrap" onclick="openReelModal('${esc(c.id)}')">
+          <img src="${esc(c.thumbnail_url)}" alt="${esc(c.handle)}" loading="lazy">
+          <span class="play-badge">▶ Play Reel in Window</span>
+        </div>` : ''}
+      <div class="mono" style="font-size:11.5px;">Views: <strong>${fmtNum(c.views)}</strong> (med ${fmtNum(c.median_views)}) • Hook: <strong>${c.hook_score}</strong></div>
+      <div style="font-size:12px;"><strong>Hook:</strong> "${esc(c.hook)}"</div>
+      <div style="font-size:12px;color:var(--muted);"><strong>Note:</strong> ${esc(c.lacking)}</div>
+      <div class="row" style="margin-top:auto;padding-top:6px;justify-content:space-between;">
+        <div class="row" style="gap:4px;">
+          <button class="btn sm" onclick="openReelModal('${esc(c.id)}')">▶ Play Reel</button>
+          <button class="btn ghost sm" onclick="selectNodeById('${esc(c.id)}');showTab('map',document.querySelectorAll('.tab-btn')[0])">Map</button>
+        </div>
+        <div class="row" style="gap:4px;">
+          <button class="btn ghost sm" title="Refresh stats" onclick="refreshSingleCreator('${esc(c.id)}', this)">↻</button>
+          ${c.reel_url ? `<a class="btn ghost sm" target="_blank" href="${esc(c.reel_url)}">↗</a>` : ''}
+        </div>
+      </div>
+    </div>
+  `).join('');
+}
+
+/* ---- WORKFLOW ACTIONS (NON-STICKING WITH JOBS & CANCEL) ---- */
+function pollJob(jid, wrapEl, boxEl, onDone) {
+  if (wrapEl) wrapEl.classList.remove('hidden');
+  if (boxEl) boxEl.classList.remove('hidden');
+  if (POLLERS[jid]) clearInterval(POLLERS[jid]);
+  let failCount = 0;
+  const tick = async () => {
+    try {
+      const j = await api('/api/jobs/' + jid, {}, 12000);
+      failCount = 0;
+      if (boxEl) {
+        boxEl.textContent = j.logs || '';
+        boxEl.scrollTop = boxEl.scrollHeight;
+      }
+      if (j.status !== 'running') {
+        clearInterval(POLLERS[jid]);
+        delete POLLERS[jid];
+        loadStatus().catch(() => {});
+        if (onDone) onDone(j);
+      }
+    } catch (err) {
+      failCount += 1;
+      if (failCount >= 5) {
+        clearInterval(POLLERS[jid]);
+        delete POLLERS[jid];
+        if (boxEl) boxEl.textContent += `\nPolling stopped: ${err.message}`;
+      }
+    }
+  };
+  tick();
+  POLLERS[jid] = setInterval(tick, 1200);
+}
+
+async function cancelTrackedJob(jid) {
+  if (!jid) return;
+  try {
+    await api('/api/jobs/' + jid + '/cancel', { method: 'POST' });
+    showWfBanner('Job stopped.', 'info');
+  } catch (err) {
+    showWfBanner(err.message, 'err');
+  }
+}
+
+async function runCompetitorPull() {
+  const target = document.getElementById('comp-target').value.trim();
+  if (!target) return showWfBanner('Enter a competitor @handle, YouTube Shorts URL, or IG Reel URL.', 'err');
+  const btn = document.getElementById('btn-comp-pull');
+  btn.disabled = true; btn.textContent = 'Pulling…';
+  showWfBanner('');
+  try {
+    const res = await api('/api/workflow/competitor', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({
+        target,
+        category: document.getElementById('comp-cat').value,
+        niche: document.getElementById('comp-niche').value.trim()
+      })
+    });
+    ACTIVE_WF_JOB = res.job_id;
+    document.getElementById('wf-job-title').textContent = `Competitor Pull: ${target}`;
+    pollJob(res.job_id, document.getElementById('wf-job-wrap'), document.getElementById('wf-job-box'), async (job) => {
+      btn.disabled = false; btn.textContent = 'Pull Competitor';
+      if (job.status === 'done') {
+        document.getElementById('comp-target').value = '';
+        WORKFLOW_MODE = 'competitor';
+        SHOW_ALL_SAVED = false;
+        if (job.result?.items?.[0]?.id) SELECTED_ID = job.result.items[0].id;
+        await loadCreators();
+        showWfBanner(`Pulled ${job.result?.count || 1} competitor entry!`, 'ok');
+      } else {
+        showWfBanner('Competitor pull ended: ' + job.status, 'err');
+      }
+    });
+  } catch (err) {
+    btn.disabled = false; btn.textContent = 'Pull Competitor';
+    showWfBanner(err.message, 'err');
+  }
+}
+
+async function runNicheWorkflow() {
+  const niche = document.getElementById('niche-input').value.trim();
+  if (!niche) return showWfBanner('Write a niche first (e.g. ai motion graphics).', 'err');
+  const btn = document.getElementById('btn-niche-run');
+  btn.disabled = true; btn.textContent = 'Searching…';
+  showWfBanner('');
+  try {
+    const res = await api('/api/workflow/niche', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({
+        niche,
+        limit: Number(document.getElementById('niche-limit').value || 12),
+        replace: true
+      })
+    });
+    ACTIVE_WF_JOB = res.job_id;
+    document.getElementById('wf-job-title').textContent = `Way 2 · Searching Niche "${niche}"`;
+    pollJob(res.job_id, document.getElementById('wf-job-wrap'), document.getElementById('wf-job-box'), async (job) => {
+      btn.disabled = false; btn.textContent = 'Search Niche';
+      if (job.status === 'done') {
+        WORKFLOW_MODE = 'niche';
+        SHOW_ALL_SAVED = false;
+        ACTIVE_NICHE_QUERY = niche;
+        localStorage.setItem('vr_wf_mode', 'niche');
+        localStorage.setItem('vr_active_niche', niche);
+        if (job.result?.items?.[0]?.id) SELECTED_ID = job.result.items[0].id;
+        await loadCreators();
+        showWfBanner(`Found ${job.result?.count || 0} live creators/Shorts for "${niche}" (${job.result?.ig_crosslinked || 0} with IG handles linked)!`, 'ok');
+      } else {
+        showWfBanner('Niche search stopped or failed.', 'err');
+      }
+    });
+
+    if (document.getElementById('niche-also-radar').checked) {
+      document.getElementById('radar-topic').value = niche;
+      runRadar(true);
+    }
+  } catch (err) {
+    btn.disabled = false; btn.textContent = 'Search Niche';
+    showWfBanner(err.message, 'err');
+  }
+}
+
+async function refreshActiveScope() {
+  const scope = SHOW_ALL_SAVED ? 'all' : WORKFLOW_MODE;
+  const sq = (WORKFLOW_MODE === 'niche' && !SHOW_ALL_SAVED) ? ACTIVE_NICHE_QUERY : '';
+  if (scope === 'niche' && !sq) {
+    await loadCreators();
+    return showWfBanner('Write and search a niche first, or switch to All Saved.', 'info');
+  }
+  const btn = document.getElementById('btn-global-refresh');
+  btn.disabled = true; btn.textContent = '↻ Refreshing…';
+  try {
+    const res = await api('/api/creators/refresh', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ scope, search_query: sq })
+    });
+    ACTIVE_WF_JOB = res.job_id;
+    document.getElementById('wf-job-title').textContent = `Refreshing ${scope}${sq ? ' ('+sq+')' : ''}`;
+    pollJob(res.job_id, document.getElementById('wf-job-wrap'), document.getElementById('wf-job-box'), async (job) => {
+      btn.disabled = false; btn.textContent = '↻ Refresh Data';
+      await Promise.allSettled([loadCreators(), loadStatus(), loadRadarList(), loadAnalyzerList()]);
+      if (job.status === 'done') {
+        const r = job.result || {};
+        showWfBanner(`Refreshed ${r.total_targeted || 0} items (${r.live_refreshed || 0} live YT updated, ${r.local_videos_linked || 0} local MP4s linked).`, 'ok');
+      }
+    });
+  } catch (err) {
+    btn.disabled = false; btn.textContent = '↻ Refresh Data';
+    showWfBanner(err.message, 'err');
+  }
+}
+
+async function refreshSingleCreator(id, btn) {
+  const prev = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = '…'; }
+  try {
+    const r = await api('/api/creators/refresh', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ id })
+    }, 30000);
+    await loadCreators();
+    if (REEL_MODAL_ID === id) openReelModal(id);
+    showWfBanner(`Creator refreshed (${r.live_refreshed ? 'live updated' : 'status checked'}).`, 'ok');
+  } catch (err) {
+    showWfBanner(err.message, 'err');
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = prev; }
+  }
+}
+
+async function clearCurrentNiche() {
+  if (!ACTIVE_NICHE_QUERY && !confirm('Clear all searched niche results?')) return;
+  try {
+    await api('/api/creators/clear-niche', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ search_query: ACTIVE_NICHE_QUERY })
+    });
+    ACTIVE_NICHE_QUERY = '';
+    localStorage.setItem('vr_active_niche', '');
+    await loadCreators();
+    showWfBanner('Cleared searched niche list.', 'info');
+  } catch (err) {
+    showWfBanner(err.message, 'err');
+  }
+}
+
+async function deleteCreator(id) {
+  if (!confirm('Remove this creator from Viral Radar Studio?')) return;
+  try {
+    await api('/api/creators/delete', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ id })
+    });
+    if (SELECTED_ID === id) SELECTED_ID = '';
+    await loadCreators();
+  } catch (err) {
+    showWfBanner(err.message, 'err');
+  }
+}
+
+async function submitNewCreator() {
+  const wf = document.getElementById('add-wf').value;
+  const nicheVal = document.getElementById('add-niche').value;
+  const payload = {
+    handle: document.getElementById('add-handle').value,
+    name: document.getElementById('add-name').value,
+    workflow: wf,
+    category: document.getElementById('add-cat').value,
+    niche: nicheVal,
+    search_query: wf === 'niche' ? (ACTIVE_NICHE_QUERY || nicheVal) : '',
+    followers: document.getElementById('add-flw').value,
+    median_views: document.getElementById('add-med').value,
+    views: document.getElementById('add-views').value,
+    comments: document.getElementById('add-comm').value,
+    profile_url: document.getElementById('add-purl').value,
+    reel_url: document.getElementById('add-rurl').value,
+    hook: document.getElementById('add-hook').value,
+    format: document.getElementById('add-fmt').value,
+    stop_scroll_words: document.getElementById('add-words').value,
+    doing: document.getElementById('add-doing').value,
+    lacking: document.getElementById('add-lack').value,
+    pitch_angle: document.getElementById('add-pitch').value,
+  };
+  try {
+    const d = await api('/api/creators/add', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify(payload)
+    });
+    document.getElementById('add-modal').classList.add('hidden');
+    SELECTED_ID = d.item.id;
+    await loadCreators();
+    showWfBanner('Creator saved to Studio.', 'ok');
+  } catch (err) {
+    showWfBanner(err.message, 'err');
+  }
+}
+
+async function submitBulkImport() {
+  const text = document.getElementById('bulk-text').value.trim();
+  if (!text) return;
+  const btn = document.getElementById('btn-bulk-run');
+  btn.disabled = true; btn.textContent = 'Importing…';
+  try {
+    const res = await api('/api/workflow/import', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({
+        text,
+        category: document.getElementById('bulk-cat').value,
+        niche: document.getElementById('bulk-niche').value.trim()
+      })
+    }, 60000);
+    document.getElementById('bulk-modal').classList.add('hidden');
+    WORKFLOW_MODE = 'competitor';
+    SHOW_ALL_SAVED = false;
+    await loadCreators();
+    showWfBanner(`Imported ${res.count} items into Competitors Workflow.`, 'ok');
+  } catch (err) {
+    showWfBanner(err.message, 'err');
+  } finally {
+    btn.disabled = false; btn.textContent = 'Import & Score All';
+  }
+}
+
+/* ---- RADAR ---- */
+async function runRadar(silentBg = false) {
+  const topic = document.getElementById('radar-topic').value.trim();
+  if (!topic) { if (!silentBg) alert('Enter a niche or topic first.'); return; }
+  const btn = document.getElementById('btn-radar-run');
+  btn.disabled = true; btn.textContent = 'Scanning…';
+  try {
+    const res = await api('/api/radar/run', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({
+        topic,
+        mode: document.getElementById('radar-mode').value,
+        register: document.getElementById('radar-reg').value,
+        sources: document.getElementById('radar-sources').value
+      })
+    });
+    ACTIVE_RADAR_JOB = res.job_id;
+    pollJob(res.job_id, document.getElementById('radar-job-wrap'), document.getElementById('radar-job-box'), async () => {
+      btn.disabled = false; btn.textContent = 'Run Gap Radar';
+      await loadRadarList();
+      readRadar(res.output_file);
+    });
+  } catch (err) {
+    btn.disabled = false; btn.textContent = 'Run Gap Radar';
+    if (!silentBg) alert(err.message);
+  }
+}
+
+function discoverCreatorsFromRadar() {
+  const title = document.getElementById('radar-topic').value.trim() ||
+    document.getElementById('radar-view-title').textContent.replace(/-\d{8}-\d{6}\.md$/, '').replace(/-/g, ' ');
+  if (!title || title.startsWith('Select or Run')) return;
+  document.getElementById('niche-input').value = title;
+  setWorkflowMode('niche');
+  showTab('map', document.querySelectorAll('.tab-btn')[0]);
+  runNicheWorkflow();
+}
+
+async function loadRadarList() {
+  const d = await api('/api/radar/list');
+  const el = document.getElementById('radar-list');
+  el.innerHTML = d.files.length ? d.files.map(f =>
+    `<div class="map-node" onclick="readRadar('${esc(f.name)}', this)"><div class="n-main"><div class="n-handle">${esc(f.name)}</div><div class="n-sub">${esc(f.modified)} · ${f.size_kb} KB</div></div></div>`
+  ).join('') : '<div style="font-size:12px;color:var(--muted);padding:6px;">No radar reports yet.</div>';
+}
+
+async function readRadar(name, el) {
+  if (el) {
+    document.querySelectorAll('#radar-list .map-node').forEach(i => i.classList.remove('active'));
+    el.classList.add('active');
+  }
+  const d = await api('/api/radar/read?file=' + encodeURIComponent(name));
+  document.getElementById('radar-view-title').textContent = d.name;
+  document.getElementById('radar-view-body').innerHTML = mdToHtml(d.content);
+}
+
+/* ---- HOOKS & SCRIPT ---- */
+async function loadIgInit() {
+  const d = await api('/api/ig/init');
+  IG_CACHE = d;
+  document.getElementById('voice-md').value = d.voice_md || '';
+  renderFormulas();
+}
+
+async function runHooks() {
+  const hooks = document.getElementById('hooks-input').value.trim();
+  const outEl = document.getElementById('hooks-results');
+  if (!hooks) {
+    outEl.innerHTML = '<div class="block" style="color:var(--muted);">Enter at least one hook line above.</div>';
+    return;
+  }
+  try {
+    const d = await api('/api/ig/hooks', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({ hooks })
+    });
+    outEl.innerHTML = d.results.map(r => {
+      const bars = Object.entries(r.checks || {}).map(([k, v]) =>
+        `<div class="bar-wrap"><div class="bar-lbl">${esc(k)}</div><div class="bar-track"><div class="bar-fill" style="width:${Math.min(100, v.score)}%"></div></div><div class="bar-val">${v.score}</div></div>`
+      ).join('');
+      return `<div class="block"><div class="row" style="justify-content:space-between;margin-bottom:8px;"><strong>"${esc(r.hook)}"</strong><span class="pill solid">${r.score} · ${esc(r.verdict)}</span></div>${bars}</div>`;
+    }).join('');
+  } catch (err) {
+    outEl.innerHTML = `<div class="block">Error: ${esc(err.message)}</div>`;
+  }
+}
+
+function renderFormulas() {
+  const q = (document.getElementById('formula-filter').value || '').toLowerCase();
+  const list = IG_CACHE.hooks.filter(h => !q || h.name.toLowerCase().includes(q) || h.template.toLowerCase().includes(q) || h.best_for.toLowerCase().includes(q));
+  document.getElementById('formulas-wrap').innerHTML = '<table><thead><tr><th>#</th><th>Formula</th><th>Template &amp; Example</th><th>On-Screen Card</th><th>Best For</th></tr></thead><tbody>' +
+    list.map(h => `<tr><td class="mono">${h.id}</td><td><strong>${esc(h.name)}</strong></td><td><div class="mono">${esc(h.template)}</div><div style="color:var(--muted);margin-top:2px;">Ex: "${esc(h.example)}"</div></td><td><span class="pill">${esc(h.on_screen)}</span></td><td>${esc(h.best_for)}</td></tr>`).join('') + '</tbody></table>';
+}
+
+async function runScriptCheck() {
+  const script = document.getElementById('sc-text').value.trim();
+  if (!script) {
+    document.getElementById('beats-out').innerHTML = '<div style="color:var(--muted);">Paste a Reel script (one beat per line) above.</div>';
+    document.getElementById('human-out').innerHTML = '<div style="color:var(--muted);">Paste a Reel script above to audit AI-slop score.</div>';
+    return;
+  }
+  try {
+    const d = await api('/api/ig/script', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({
+        script,
+        target: document.getElementById('sc-target').value,
+        wpm: document.getElementById('sc-wpm').value
+      })
+    });
+    const b = d.beats;
+    document.getElementById('beats-out').innerHTML = b.error ? esc(b.error) :
+      `<div style="margin-bottom:8px;"><span class="pill solid">${b.total_seconds}s / ${b.target}s</span> <span class="pill">${b.total_words} words @ ${b.wpm} wpm</span></div>` +
+      '<table><thead><tr><th>#</th><th>Start</th><th>Dur</th><th>Beat</th><th>Flags</th></tr></thead><tbody>' +
+      (b.beats||[]).map(x => `<tr><td class="mono">${x.n}</td><td class="mono">${x.start.toFixed(1)}s</td><td class="mono">${x.dur.toFixed(1)}s</td><td>${esc(x.text)}</td><td>${x.flags?.length?`<span class="pill">${esc(x.flags.join('; '))}</span>`:'OK'}</td></tr>`).join('') + '</tbody></table>';
+    const h = d.human;
+    document.getElementById('human-out').innerHTML = h.error ? esc(h.error) :
+      `<div style="margin-bottom:8px;"><span class="pill solid">Human Score: ${h.human_score} · ${esc(h.verdict)}</span></div>` +
+      Object.entries(h.checks||{}).map(([k,v]) => `<div class="bar-wrap"><div class="bar-lbl">${esc(k)}</div><div class="bar-track"><div class="bar-fill" style="width:${Math.min(100,v.score)}%"></div></div><div class="bar-val">${v.score}</div></div>`).join('') +
+      `<ul style="font-size:12px;margin:8px 0 0 16px;">${Object.entries(h.checks||{}).map(([k,v])=>`<li><strong>${esc(k)}:</strong> ${esc(v.detail)}</li>`).join('')}</ul>`;
+  } catch (err) {
+    document.getElementById('beats-out').innerHTML = `<div class="block">Error: ${esc(err.message)}</div>`;
+  }
+}
+
+/* ---- VIDEO DISSECTOR ---- */
+function handleDrop(e) {
+  e.preventDefault();
+  if (e.dataTransfer?.files?.[0]) uploadMp4(e.dataTransfer.files[0]);
+}
+
+async function uploadMp4(file) {
+  if (!file) return;
+  const model = document.getElementById('an-model').value;
+  const threshold = document.getElementById('an-thresh').value;
+  const language = document.getElementById('an-lang').value.trim();
+  const wrap = document.getElementById('an-job-wrap');
+  const box = document.getElementById('an-job-box');
+  wrap.classList.remove('hidden');
+  box.textContent = `Uploading ${file.name} (${(file.size/1048576).toFixed(1)} MB)...\n`;
+  try {
+    const r = await fetch(`/api/analyzer/upload?model=${encodeURIComponent(model)}&threshold=${encodeURIComponent(threshold)}&language=${encodeURIComponent(language)}`, {
+      method: 'POST',
+      headers: {'X-Filename': encodeURIComponent(file.name)},
+      body: file
+    });
+    const res = await r.json();
+    if (!r.ok) { box.textContent += 'ERROR: ' + res.error; return; }
+    ACTIVE_AN_JOB = res.job_id;
+    pollJob(res.job_id, wrap, box, () => { loadAnalyzerList(); loadCreators(); });
+  } catch (err) {
+    box.textContent += 'ERROR: ' + err.message;
+  }
+}
+
+async function runAnalyzer() {
+  const source = document.getElementById('an-source').value.trim();
+  if (!source) return alert('Paste a video URL/path or drop an MP4 above.');
+  const btn = document.getElementById('btn-an-run');
+  btn.disabled = true; btn.textContent = 'Running…';
+  try {
+    const res = await api('/api/analyzer/run', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({
+        source,
+        model: document.getElementById('an-model').value,
+        threshold: document.getElementById('an-thresh').value,
+        language: document.getElementById('an-lang').value.trim()
+      })
+    });
+    ACTIVE_AN_JOB = res.job_id;
+    pollJob(res.job_id, document.getElementById('an-job-wrap'), document.getElementById('an-job-box'), () => {
+      btn.disabled = false; btn.textContent = 'Analyze';
+      loadAnalyzerList(); loadCreators();
+    });
+  } catch (err) {
+    btn.disabled = false; btn.textContent = 'Analyze';
+    alert(err.message);
+  }
+}
+
+async function loadAnalyzerList() {
+  const d = await api('/api/analyzer/list');
+  const el = document.getElementById('an-list');
+  el.innerHTML = d.analyses.length ? d.analyses.map(a =>
+    `<div class="map-node" onclick="readAnalysis('${esc(a.name)}', this)"><div class="n-main"><div class="n-handle">${esc(a.name.replace(/-analysis$/,''))}</div><div class="n-sub">${a.duration}s · ${a.shots_count} shots</div></div></div>`
+  ).join('') : '<div style="font-size:12px;color:var(--muted);padding:6px;">No analyzed videos yet.</div>';
+}
+
+async function readAnalysis(name, el) {
+  if (el) {
+    document.querySelectorAll('#an-list .map-node').forEach(i => i.classList.remove('active'));
+    el.classList.add('active');
+  }
+  const d = await api('/api/analyzer/read?name=' + encodeURIComponent(name));
+  const ps = d.pacing_summary || {};
+  const videoHtml = d.video_file ? `
+    <div class="reel-stage" style="max-width:260px;margin-bottom:12px;">
+      <div class="reel-frame-9x16"><video controls playsinline preload="metadata" src="/media/analyzer/${encodeURIComponent(d.video_file)}"></video></div>
+    </div>` : '';
+  const sheetsHtml = (d.sheets || []).map(s => {
+    const src = `/media/analyzer/${encodeURIComponent(name)}/${encodeURIComponent(s)}`;
+    return `<img class="sheet-img" src="${src}" onclick="openLightbox('${src}')" alt="${esc(s)}">`;
+  }).join('');
+  const shotsRows = (d.shots || []).map(sh => {
+    const imgs = (sh.frames || []).map(fr => {
+      const src = `/media/analyzer/${encodeURIComponent(name)}/${fr}`;
+      return `<img class="thumb" src="${src}" onclick="openLightbox('${src}')" alt="shot ${sh.n}">`;
+    }).join('');
+    return `<tr><td class="mono">${sh.n}</td><td class="mono">${sh.start}s–${sh.end}s (${sh.len}s)</td><td>${imgs}</td><td>${esc(sh.said || '—')}</td></tr>`;
+  }).join('');
+
+  document.getElementById('an-detail').innerHTML = `
+    <h3 style="margin:0 0 10px 0;">${esc(name.replace(/-analysis$/,''))}</h3>
+    ${videoHtml}
+    <div class="kpi-strip" style="grid-template-columns:repeat(4,1fr);">
+      <div class="kpi"><div class="k">Duration</div><div class="v">${d.video?.duration ? d.video.duration.toFixed(1)+'s' : '—'}</div></div>
+      <div class="kpi"><div class="k">Shots</div><div class="v">${(d.shots||[]).length}</div></div>
+      <div class="kpi"><div class="k">0–3s Cuts</div><div class="v">${esc(ps.cuts_first_3s || '—')}</div></div>
+      <div class="kpi"><div class="k">Size</div><div class="v">${d.video?.width||'?'}×${d.video?.height||'?'}</div></div>
+    </div>
+    <div class="block"><strong>Talking &amp; WPM:</strong> ${esc(ps.talking || '—')}<br><strong>Opening 3s Hook:</strong> "${esc(ps.hook_words || '—')}"</div>
+    ${sheetsHtml ? `<div style="margin-bottom:12px;"><h4>Contact Sheet (Click to Zoom)</h4>${sheetsHtml}</div>` : ''}
+    <h4>Shot-by-Shot Breakdown</h4>
+    <table><thead><tr><th>#</th><th>Time</th><th>Frames</th><th>Spoken</th></tr></thead><tbody>${shotsRows}</tbody></table>
+    <div class="grid-2" style="margin-top:12px;">
+      <div><h4>Transcript</h4><div class="md-view" style="max-height:240px;">${mdToHtml(d.transcript_md)}</div></div>
+      <div><h4>Pacing Summary</h4><div class="md-view" style="max-height:240px;">${mdToHtml(d.pacing_md)}</div></div>
+    </div>
+  `;
+}
+
+async function saveVoice() {
+  await api('/api/ig/voice', {
+    method: 'POST',
+    headers: {'Content-Type':'application/json'},
+    body: JSON.stringify({ voice_md: document.getElementById('voice-md').value })
+  });
+  alert('Saved voice.md');
+}
+
+async function loadSkillDoc() {
+  const d = await api('/api/skill-docs');
+  document.getElementById('skill-md-view').innerHTML = mdToHtml(d.skill_md);
+}
+
+(async function init() {
+  await Promise.allSettled([loadStatus(), loadCreators(), loadRadarList(), loadIgInit(), loadAnalyzerList(), loadSkillDoc()]);
+})();
+</script>
+</body>
+</html>
