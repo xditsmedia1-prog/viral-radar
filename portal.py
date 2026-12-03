@@ -74,7 +74,35 @@ def _append_job_log(jid: str, line: str) -> None:
         job["updated_at"] = time.time()
 
 
-def start_job(kind: str, label: str, cmd: list[str], cwd: str = ROOT, timeout_sec: int = 120) -> str:
+def _kill_proc_tree(proc: subprocess.Popen | None) -> None:
+    """Terminate a process and all child processes cleanly (using taskkill /F /T on Windows)."""
+    if not proc or proc.poll() is not None:
+        return
+    if os.name == "nt":
+        try:
+            subprocess.run(
+                ["taskkill", "/F", "/T", "/PID", str(proc.pid)],
+                capture_output=True,
+                text=True,
+                timeout=5,
+            )
+            return
+        except Exception:
+            pass
+    try:
+        proc.kill()
+    except Exception:
+        pass
+
+
+def start_job(
+    kind: str,
+    label: str,
+    cmd: list[str],
+    cwd: str = ROOT,
+    timeout_sec: int = 120,
+    cleanup_paths: list[str] | None = None,
+) -> str:
     jid = uuid.uuid4().hex[:10]
     with JOBS_LOCK:
         JOBS[jid] = {
@@ -110,10 +138,7 @@ def start_job(kind: str, label: str, cmd: list[str], cwd: str = ROOT, timeout_se
 
             def _kill_timeout():
                 timed_out.set()
-                try:
-                    proc.kill()
-                except Exception:
-                    pass
+                _kill_proc_tree(proc)
 
             timer = threading.Timer(timeout_sec, _kill_timeout)
             timer.daemon = True
@@ -147,6 +172,12 @@ def start_job(kind: str, label: str, cmd: list[str], cwd: str = ROOT, timeout_se
                 timer.cancel()
             with JOBS_LOCK:
                 JOB_PROCS.pop(jid, None)
+            for p in cleanup_paths or []:
+                try:
+                    if p and os.path.isfile(p):
+                        os.remove(p)
+                except OSError:
+                    pass
 
     threading.Thread(target=runner, daemon=True).start()
     return jid
@@ -206,11 +237,7 @@ def cancel_job(jid: str) -> bool:
             job["logs"] += "\n[cancelled by user]\n"
             job["updated_at"] = time.time()
     if proc:
-        try:
-            proc.terminate()
-            threading.Timer(2.0, lambda: proc.poll() is None and proc.kill()).start()
-        except Exception:
-            pass
+        _kill_proc_tree(proc)
     return True
 
 
@@ -608,15 +635,27 @@ class Handler(BaseHTTPRequestHandler):
             niche = (body.get("niche") or "").strip()
             limit = max(4, min(24, int(body.get("limit") or 12)))
             replace = bool(body.get("replace", True))
+            region = (body.get("region") or "global").strip().lower()
+            if region not in ("global", "india"):
+                region = "global"
+            min_views_raw = body.get("min_views")
+            min_views = max(0, int(min_views_raw if min_views_raw is not None else 2500))
             if not niche:
                 self.send_json({"error": "Niche query is required"}, 400)
                 return
             jid = start_fn_job(
                 "niche",
                 f"Niche search: {niche}",
-                lambda cb: eng.run_niche_search(niche, limit=limit, replace_existing=replace, progress_cb=cb),
+                lambda cb: eng.run_niche_search(
+                    niche,
+                    limit=limit,
+                    replace_existing=replace,
+                    region=region,
+                    min_views=min_views,
+                    progress_cb=cb,
+                ),
             )
-            self.send_json({"job_id": jid, "niche": niche})
+            self.send_json({"job_id": jid, "niche": niche, "region": region, "min_views": min_views})
             return
 
         if path == "/api/workflow/competitor":
@@ -648,10 +687,17 @@ class Handler(BaseHTTPRequestHandler):
 
         if path == "/api/workflow/import":
             raw_text = body.get("text") or ""
+            if not raw_text.strip():
+                self.send_json({"error": "Paste at least one handle, Reel/Shorts URL, or TSV row"}, 400)
+                return
             category = (body.get("category") or "Breakout (<10K)").strip()
             niche = (body.get("niche") or "").strip()
-            res = eng.import_competitors_bulk(raw_text, category=category, niche=niche)
-            self.send_json(res)
+            jid = start_fn_job(
+                "import",
+                f"Bulk import ({category})",
+                lambda cb: eng.import_competitors_bulk(raw_text, category=category, niche=niche, progress_cb=cb),
+            )
+            self.send_json({"job_id": jid})
             return
 
         if path == "/api/creators/refresh":
@@ -748,16 +794,55 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json({"error": "Topic is required"}, 400)
                 return
             out_file = os.path.join(RADAR_DIR, slugify(topic) + ".md")
+            cleanup_paths: list[str] = []
             cmd = [PY, LAST30_PY, topic, "--emit", "md", "--register", reg, "--output", out_file]
-            if sources == "creator_fast":
-                cmd += ["--search", "youtube,hackernews,github"]
-            if mode == "quick":
-                cmd.append("--quick")
-            elif mode == "deep":
-                cmd.append("--deep")
-            elif mode == "discover":
+            if mode == "discover":
                 cmd = [PY, LAST30_PY, "--discover", topic, "--emit", "md", "--output", out_file]
-            jid = start_job("radar", f"Radar: {topic}", cmd, cwd=REPOS, timeout_sec=90)
+            else:
+                if sources == "youtube_only":
+                    cmd += ["--search", "youtube"]
+                else:
+                    if sources == "creator_fast":
+                        cmd += ["--search", "youtube,hackernews,github"]
+                    # Quote multi-word topics for HN/GitHub via external --plan so YouTube stays unquoted
+                    # and non-tech niches don't match single-word HN threads.
+                    if " " in topic and '"' not in topic:
+                        import tempfile
+                        quoted = f'"{topic}"'
+                        tech_sources = ["hackernews", "github"]
+                        all_sources = ["youtube", "hackernews", "github"] if sources == "creator_fast" else ["youtube", "hackernews", "github", "reddit"]
+                        plan = {
+                            "intent": "concept",
+                            "freshness_mode": "balanced_recent",
+                            "cluster_mode": "none",
+                            "subqueries": [
+                                {
+                                    "label": "yt-primary",
+                                    "search_query": topic,
+                                    "ranking_query": topic,
+                                    "sources": ["youtube"],
+                                    "weight": 1.0,
+                                },
+                                {
+                                    "label": "community-quoted",
+                                    "search_query": quoted,
+                                    "ranking_query": topic,
+                                    "sources": [s for s in all_sources if s != "youtube"] or tech_sources,
+                                    "weight": 0.4,
+                                },
+                            ],
+                            "source_weights": {s: (1.0 if s == "youtube" else 0.4) for s in all_sources},
+                        }
+                        with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as tf:
+                            json.dump(plan, tf)
+                            plan_file = tf.name
+                        cleanup_paths.append(plan_file)
+                        cmd += ["--plan", plan_file]
+                if mode == "quick":
+                    cmd.append("--quick")
+                elif mode == "deep":
+                    cmd.append("--deep")
+            jid = start_job("radar", f"Radar: {topic}", cmd, cwd=REPOS, timeout_sec=90, cleanup_paths=cleanup_paths)
             self.send_json({"job_id": jid, "output_file": os.path.basename(out_file)})
             return
 

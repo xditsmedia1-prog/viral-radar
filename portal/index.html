@@ -206,8 +206,8 @@
 
   /* INSPECTOR & REEL PLAYER */
   .inspector {
-    position: sticky; top: 66px; border: 1px solid var(--line); border-radius: 12px;
-    background: var(--card); padding: 15px 16px; max-height: calc(100vh - 82px); overflow-y: auto;
+    position: sticky; top: var(--hdr-h, 102px); border: 1px solid var(--line); border-radius: 12px;
+    background: var(--card); padding: 15px 16px; max-height: calc(100vh - var(--hdr-h, 102px) - 16px); overflow-y: auto;
   }
   .reel-stage {
     border: 1px solid var(--line);
@@ -421,11 +421,22 @@
     <!-- WAY 2: NICHE SEARCH WORKFLOW -->
     <div id="wf-panel-niche" class="hidden">
       <div class="row" style="align-items:flex-end;">
-        <div style="flex:2;min-width:250px;">
-          <label>Write a Niche (Discovers live Shorts/Reels, 15-short medians, outlier ratios &amp; IG handles)</label>
+        <div style="flex:2;min-width:220px;">
+          <label>Write a Niche (Discovers wide multi-angle Shorts/Reels, EB medians &amp; IG handles)</label>
           <input id="niche-input" type="text" placeholder="e.g. ai motion graphics  OR  saas explainer reels  OR  personal branding founders" onkeydown="if(event.key==='Enter')runNicheWorkflow()">
         </div>
-        <div style="width:155px;">
+        <div style="width:140px;">
+          <label>Region</label>
+          <select id="niche-region">
+            <option value="global" selected>Global</option>
+            <option value="india">India &amp; Hinglish</option>
+          </select>
+        </div>
+        <div style="width:110px;">
+          <label>Min Views</label>
+          <input id="niche-min-views" type="number" value="2500" min="0" step="500">
+        </div>
+        <div style="width:145px;">
           <label>Creators Depth</label>
           <select id="niche-limit">
             <option value="8">Quick (8 Creators)</option>
@@ -481,13 +492,13 @@
           </div>
         </div>
 
-        <div class="hub-center" onclick="selectNodeById('xdits-top')">
+        <div id="map-center-hub" class="hub-center" data-action="select-node" data-node-id="xdits-top">
           <div>
             <div style="font-size:10.5px;text-transform:uppercase;letter-spacing:0.6px;color:var(--muted);font-weight:700;">Center Hub • Your Profile Baseline</div>
-            <div style="font-size:15px;font-weight:800;">@xditsmedia — Ayan Bhattacharya (22 followers · 119–1,450 views)</div>
-            <div style="font-size:12px;color:var(--muted);">Click to compare your baseline Reels against researched viral formats</div>
+            <div id="hub-title" style="font-size:15px;font-weight:800;">Loading baseline…</div>
+            <div id="hub-sub" style="font-size:12px;color:var(--muted);">Click to compare your baseline Reels against researched viral formats</div>
           </div>
-          <span class="pill solid">2.76x Best</span>
+          <span id="hub-badge" class="pill solid">—</span>
         </div>
 
         <div class="cluster-grid" id="map-clusters"></div>
@@ -508,6 +519,7 @@
         <button class="btn ghost sm" onclick="setCat('Breakout (<10K)', this)">Breakout (&lt;10K)</button>
         <button class="btn ghost sm" onclick="setCat('Viral Benchmark', this)">Viral Benchmarks</button>
         <button class="btn ghost sm" onclick="setCat('Format & Positioning', this)">Format &amp; Positioning</button>
+        <button class="btn ghost sm" onclick="setCat('Low Traction', this)">Low Traction</button>
         <button class="btn ghost sm" onclick="setCat('My Brand (@xditsmedia)', this)">@xditsmedia</button>
       </div>
       <div class="row">
@@ -532,9 +544,10 @@
           <label>Niche / Content Gap Query (last30days Engine)</label>
           <input id="radar-topic" type="text" placeholder="e.g. personal branding founders india  OR  ai motion graphics reels">
         </div>
-        <div style="width:185px;">
+        <div style="width:210px;">
           <label>Sources</label>
           <select id="radar-sources">
+            <option value="youtube_only">YouTube Only (Creator Mode)</option>
             <option value="creator_fast" selected>Creator Stack (YT + HN + GH)</option>
             <option value="all">All Available Sources</option>
           </select>
@@ -815,13 +828,40 @@ function fmtNum(n) {
   if (n >= 1000) return (n / 1000).toFixed(1).replace(/\.0$/,'') + 'K';
   return String(n);
 }
+function mdInline(raw) {
+  let line = esc(raw);
+  line = line.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/`([^`]+)`/g, '<code>$1</code>');
+  line = line.replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank">$1</a>');
+  return line;
+}
+function splitMdRow(raw) {
+  let s = String(raw || '').trim();
+  if (s.startsWith('|')) s = s.slice(1);
+  if (s.endsWith('|')) s = s.slice(0, -1);
+  return s.split('|').map(c => c.trim());
+}
 function mdToHtml(md) {
   const lines = String(md || '').split(/\r?\n/);
   let html = '', inList = false;
-  for (let raw of lines) {
-    let line = esc(raw);
-    line = line.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/`([^`]+)`/g, '<code>$1</code>');
-    line = line.replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank">$1</a>');
+  const sepRe = /^\s*\|?(\s*:?-{2,}:?\s*\|)+\s*:?-{2,}:?\s*\|?\s*$/;
+  for (let i = 0; i < lines.length; i++) {
+    const raw = lines[i];
+    const next = lines[i + 1];
+    if (raw.includes('|') && next !== undefined && sepRe.test(next)) {
+      if (inList) { html += '</ul>'; inList = false; }
+      const headers = splitMdRow(raw);
+      html += '<table><thead><tr>' + headers.map(h => `<th>${mdInline(h)}</th>`).join('') + '</tr></thead><tbody>';
+      i += 2;
+      while (i < lines.length && lines[i].includes('|') && lines[i].trim() !== '') {
+        const cells = splitMdRow(lines[i]);
+        html += '<tr>' + headers.map((_, idx) => `<td>${mdInline(cells[idx] ?? '')}</td>`).join('') + '</tr>';
+        i++;
+      }
+      html += '</tbody></table>';
+      i--;
+      continue;
+    }
+    const line = mdInline(raw);
     if (/^###\s+/.test(line)) { if (inList) { html += '</ul>'; inList=false; } html += `<h3>${line.replace(/^###\s+/,'')}</h3>`; }
     else if (/^##\s+/.test(line)) { if (inList) { html += '</ul>'; inList=false; } html += `<h2>${line.replace(/^##\s+/,'')}</h2>`; }
     else if (/^#\s+/.test(line)) { if (inList) { html += '</ul>'; inList=false; } html += `<h1>${line.replace(/^#\s+/,'')}</h1>`; }
@@ -849,7 +889,13 @@ function showTab(name, btn) {
   document.getElementById('workflow-bar').classList.toggle('hidden', name !== 'map' && name !== 'cards');
   if (name === 'map') requestAnimationFrame(drawMapWires);
 }
+function syncStickyOffset() {
+  const hdr = document.querySelector('header');
+  if (hdr) document.documentElement.style.setProperty('--hdr-h', (hdr.offsetHeight + 12) + 'px');
+}
+syncStickyOffset();
 window.addEventListener('resize', () => {
+  syncStickyOffset();
   const m = document.getElementById('view-map');
   if (m && !m.classList.contains('hidden')) drawMapWires();
 });
@@ -974,12 +1020,12 @@ function updateWorkflowUI() {
     nhRow.innerHTML = `<span style="font-size:11px;color:var(--muted);font-weight:700;">SEARCHED NICHES:</span>` +
       NICHE_QUERIES.map(q => {
         const act = WORKFLOW_MODE === 'niche' && !SHOW_ALL_SAVED && ACTIVE_NICHE_QUERY.toLowerCase() === q.toLowerCase();
-        return `<button class="btn ${act ? 'sm' : 'ghost sm'}" onclick="selectNicheQuery('${esc(q)}')">${esc(q)}</button>`;
+        return `<button class="btn ${act ? 'sm' : 'ghost sm'}" data-action="select-niche" data-niche="${esc(q)}">${esc(q)}</button>`;
       }).join('');
   } else {
     nhRow.innerHTML = `<span style="font-size:11.5px;color:var(--muted);">Try a niche: </span>` +
       ['personal branding founders india', 'ai motion graphics', 'real estate coaching'].map(ex =>
-        `<button class="btn ghost sm" onclick="document.getElementById('niche-input').value='${esc(ex)}';runNicheWorkflow()">${esc(ex)}</button>`
+        `<button class="btn ghost sm" data-action="try-niche" data-niche="${esc(ex)}">${esc(ex)}</button>`
       ).join('');
   }
 }
@@ -1044,20 +1090,55 @@ async function loadCreators() {
   document.getElementById('last-sync-badge').textContent = 'Synced ' + new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
 }
 
+function renderCenterHub() {
+  const hubEl = document.getElementById('map-center-hub');
+  const titleEl = document.getElementById('hub-title');
+  const subEl = document.getElementById('hub-sub');
+  const badgeEl = document.getElementById('hub-badge');
+  if (!hubEl || !titleEl || !subEl || !badgeEl) return;
+
+  const baselines = CREATORS.filter(x => x.workflow === 'baseline');
+  if (!baselines.length) {
+    hubEl.removeAttribute('data-node-id');
+    titleEl.textContent = 'No baseline channel configured yet';
+    subEl.textContent = 'Track your own Reel with cluster "My Brand (@xditsmedia)" to compare against viral benchmarks';
+    badgeEl.textContent = 'Add Baseline';
+    return;
+  }
+  const sorted = baselines.slice().sort((a, b) => (Number(b.outlier || 0) - Number(a.outlier || 0)) || (Number(b.views || 0) - Number(a.views || 0)));
+  const top = sorted[0];
+  const flw = Math.max(...baselines.map(x => Number(x.followers || 0)));
+  const viewsList = baselines.map(x => Number(x.views || 0)).filter(v => v > 0);
+  const minV = viewsList.length ? Math.min(...viewsList) : 0;
+  const maxV = viewsList.length ? Math.max(...viewsList) : 0;
+  const bestOut = Math.max(0, ...baselines.map(x => Number(x.outlier || 0)));
+  const rangeTxt = minV === maxV ? `${fmtNum(maxV)} views` : `${fmtNum(minV)}–${fmtNum(maxV)} views`;
+
+  hubEl.setAttribute('data-node-id', top.id);
+  titleEl.textContent = `${top.handle} — ${top.name.replace(/\s*\([^)]*\)\s*$/, '')} (${fmtNum(flw)} followers · ${rangeTxt})`;
+  subEl.textContent = `${baselines.length} baseline reel(s) tracked • Click to inspect top baseline vs researched formats`;
+  badgeEl.textContent = bestOut ? `${bestOut.toFixed(2)}x Best` : 'Baseline';
+}
+
 function renderMap(scoped) {
   scoped = scoped || getScopedCreators();
+  renderCenterHub();
   const groups = [
-    { key: 'Breakout (<10K)', title: 'Breakout Micro-Creators (<10K)', sub: 'Sub-10K Accounts Hitting Outlier Views' },
+    { key: 'Breakout (<10K)', title: 'Breakout Micro-Creators (<10K)', sub: 'Verified <10K · >=2.5K Views · >=2.5x EB Outlier' },
     { key: 'Viral Benchmark', title: 'Viral & Motion Benchmarks', sub: 'High-Outlier Hooks & Visual Formats' },
     { key: 'Format & Positioning', title: 'Format & Storytelling Study', sub: 'Framing, Proof Splits & Narrative Structure' },
-    { key: 'My Brand (@xditsmedia)', title: 'Channel Baseline (@xditsmedia)', sub: 'Top Pinned vs Latest Reel' },
+    { key: 'My Brand (@xditsmedia)', title: 'Channel Baseline', sub: 'Your Pinned & Recent Baseline Reels' },
+    { key: 'Low Traction', title: 'Low Traction (<2.5K Views)', sub: 'Below Distribution Threshold (De-Prioritized)' },
   ];
-  const visibleGroups = groups.filter(g => scoped.some(x => x.category === g.key) || WORKFLOW_MODE === 'competitor');
+  const visibleGroups = groups.filter(g => {
+    if (g.key === 'Low Traction') return scoped.some(x => x.category === g.key);
+    return scoped.some(x => x.category === g.key) || WORKFLOW_MODE === 'competitor';
+  });
   if (!visibleGroups.length) {
     document.getElementById('map-clusters').innerHTML = `
       <div class="cluster-box" style="grid-column:1 / -1;text-align:center;padding:28px;">
         <strong>No creators listed yet for this view.</strong>
-        <div style="color:var(--muted);margin-top:6px;">Use <strong>Way 2 · Niche Search</strong> above to discover live creators &amp; playable Reels, or switch to <strong>Way 1 · Competitors</strong>.</div>
+        <div style="color:var(--muted);margin-top:6px;">Use <strong>Way 2 · Niche Search</strong> above to discover live creators &amp; playable Reels, or switch to <strong>Way 1 · Tracked Creators</strong>.</div>
       </div>`;
     requestAnimationFrame(drawMapWires);
     return;
@@ -1073,13 +1154,13 @@ function renderMap(scoped) {
       </div>
       <div class="node-list">
         ${nodes.length ? nodes.map(n => `
-          <div class="map-node ${n.id===SELECTED_ID?'active':''}" onclick="selectNodeById('${esc(n.id)}')">
+          <div class="map-node ${n.id===SELECTED_ID?'active':''}" data-action="select-node" data-node-id="${esc(n.id)}">
             <div class="n-main">
-              <div class="n-handle">${n.playable_kind==='local'||n.playable_kind==='youtube' ? '▶ ' : ''}${esc(n.handle)} · ${fmtNum(n.views)}</div>
-              <div class="n-sub">${esc(n.niche)} • ${fmtNum(n.followers)} flw${n.ig_handle && n.platform!=='instagram' ? ' • IG @'+esc(n.ig_handle) : ''}</div>
+              <div class="n-handle">${n.playable_kind==='local'||n.playable_kind==='youtube' ? '▶ ' : ''}${esc(n.handle)} · ${n.views ? fmtNum(n.views) : ((n.likes||n.comments) ? '♥ '+fmtNum(n.likes||0) : '0')}</div>
+              <div class="n-sub">${esc(n.niche)}${n.followers ? ' • '+fmtNum(n.followers)+' flw' : ''}${n.ig_handle && n.platform!=='instagram' ? ' • IG @'+esc(n.ig_handle) : ''}</div>
             </div>
             <div class="n-scores">
-              <span class="pill">${n.outlier}x</span>
+              <span class="pill">${n.views ? n.outlier+'x' : (n.comments ? fmtNum(n.comments)+'c' : '—')}</span>
               <span class="pill solid">${n.fit_score}</span>
             </div>
           </div>
@@ -1121,7 +1202,7 @@ function drawMapWires() {
 
 /* ---- PLAYABLE REEL RENDERER ---- */
 function buildPlayableReelHtml(n, compact = true) {
-  const fileInputId = compact ? `mp4-up-${n.id}` : `mp4-modal-${n.id}`;
+  const fileInputId = compact ? `mp4-up-${esc(n.id)}` : `mp4-modal-${esc(n.id)}`;
   let mediaHtml = '';
   let statusTxt = '';
 
@@ -1135,19 +1216,19 @@ function buildPlayableReelHtml(n, compact = true) {
     statusTxt = 'Playing live YouTube Short embed';
   } else {
     mediaHtml = `
-      <div class="reel-ig-fallback" ondragover="event.preventDefault()" ondrop="handleCreatorMp4Drop(event, '${esc(n.id)}')">
+      <div class="reel-ig-fallback" data-drop-creator="${esc(n.id)}">
         <div class="pill" style="background:#18181b;color:#fff;border-color:#3f3f46;">Instagram Reel</div>
         <div style="font-size:13px;font-weight:700;max-width:220px;">"${esc((n.hook || n.name || '').slice(0, 95))}"</div>
         <div style="font-size:11px;color:#a1a1aa;max-width:220px;">
           IG blocks iframe embeds directly. Try fetching MP4, drop a saved <code>.mp4</code> here, or open the Mini-Window:
         </div>
         <div class="row" style="justify-content:center;">
-          ${n.reel_url ? `<button class="btn sm" style="background:#fff;color:#09090b;border-color:#fff;" onclick="fetchCreatorVideo('${esc(n.id)}', this)">⬇ Fetch MP4</button>` : ''}
-          ${n.reel_url ? `<button class="btn sm ghost" style="color:#fff;border-color:#52525b;" onclick="openIgPopup('${esc(n.reel_url)}')">▶ IG Mini-Window</button>` : ''}
+          ${n.reel_url ? `<button class="btn sm" style="background:#fff;color:#09090b;border-color:#fff;" data-action="fetch-video" data-node-id="${esc(n.id)}">⬇ Fetch MP4</button>` : ''}
+          ${n.reel_url ? `<button class="btn sm ghost" style="color:#fff;border-color:#52525b;" data-action="open-ig-popup" data-url="${esc(n.reel_url)}">▶ IG Mini-Window</button>` : ''}
         </div>
         <label style="color:#d4d4d8;cursor:pointer;text-transform:none;font-size:11px;margin-top:2px;">
           <u>Or attach saved .mp4 to play here</u>
-          <input id="${fileInputId}" type="file" accept="video/mp4,video/*" class="hidden" onchange="attachCreatorMp4('${esc(n.id)}', this.files[0])">
+          <input id="${fileInputId}" type="file" accept="video/mp4,video/*" class="hidden" data-attach-creator="${esc(n.id)}">
         </label>
       </div>`;
     statusTxt = 'IG external / attach .mp4';
@@ -1161,8 +1242,8 @@ function buildPlayableReelHtml(n, compact = true) {
       <div class="reel-bar">
         <span style="color:var(--muted);">${statusTxt}</span>
         <div class="row" style="gap:4px;">
-          ${!n.local_video && n.yt_id ? `<button class="btn ghost sm" onclick="fetchCreatorVideo('${esc(n.id)}', this)">⬇ Save MP4</button>` : ''}
-          ${compact ? `<button class="btn ghost sm" onclick="openReelModal('${esc(n.id)}')">⤢ Popout</button>` : ''}
+          ${!n.local_video && n.yt_id ? `<button class="btn ghost sm" data-action="fetch-video" data-node-id="${esc(n.id)}">⬇ Save MP4</button>` : ''}
+          ${compact ? `<button class="btn ghost sm" data-action="open-reel-modal" data-node-id="${esc(n.id)}">⤢ Popout</button>` : ''}
         </div>
       </div>
     </div>`;
@@ -1230,6 +1311,10 @@ function selectNodeById(id, scopedList) {
   const stPill = n.refresh_status === 'live' || n.refresh_status === 'local_mp4'
     ? `<span class="pill live">${esc(n.refresh_status)}</span>`
     : `<span class="pill">${esc(n.refresh_status || 'cached')}</span>`;
+  const confPill = n.sample_confidence
+    ? `<span class="pill ${n.sample_confidence === 'low_sample' ? 'warn' : ''}">${esc(n.sample_confidence)} (${n.sample_n ?? 0})</span>`
+    : '';
+  const dmPill = n.is_dm_funnel ? `<span class="pill warn">DM Funnel</span>` : '';
 
   document.getElementById('node-inspector').innerHTML = `
     <div class="row" style="justify-content:space-between;align-items:flex-start;">
@@ -1238,12 +1323,14 @@ function selectNodeById(id, scopedList) {
           <span class="pill">${esc(n.category)}</span>
           <span class="pill">${esc((n.platform||'instagram').toUpperCase())}</span>
           ${stPill}
+          ${confPill}
+          ${dmPill}
         </div>
         <h3 style="margin:6px 0 2px 0;font-size:15.5px;">${esc(n.name)}</h3>
         <div style="font-size:12px;color:var(--muted);">${esc(n.handle)} • ${esc(n.niche)}${n.ig_handle ? ` • IG: <a href="${esc(n.ig_url || 'https://www.instagram.com/'+n.ig_handle+'/')}" target="_blank"><strong>@${esc(n.ig_handle)}</strong></a>` : ''}</div>
       </div>
       <div class="row" style="gap:4px;">
-        <button class="btn ghost sm" title="Refresh this creator" onclick="refreshSingleCreator('${esc(n.id)}', this)">↻</button>
+        <button class="btn ghost sm" title="Refresh this creator" data-action="refresh-one" data-node-id="${esc(n.id)}">↻</button>
         ${n.reel_url ? `<a class="btn sm" target="_blank" href="${esc(n.reel_url)}">Open ↗</a>` : ''}
       </div>
     </div>
@@ -1251,19 +1338,19 @@ function selectNodeById(id, scopedList) {
     ${buildPlayableReelHtml(n, true)}
 
     <div class="score-row">
-      <div class="score-box"><div class="sv">${n.outlier}x</div><div class="sk">Outlier Ratio</div></div>
+      <div class="score-box"><div class="sv">${n.outlier}x</div><div class="sk">EB Outlier</div></div>
       <div class="score-box"><div class="sv">${n.hook_score}</div><div class="sk">Hook (${esc(n.hook_verdict)})</div></div>
       <div class="score-box"><div class="sv">${n.fit_score}/100</div><div class="sk">Research Score</div></div>
     </div>
 
     <div class="block">
       <h4>Stats Snapshot ${n.last_refreshed ? `• Refreshed ${esc(n.last_refreshed)}` : ''}</h4>
-      <div class="mono">Followers: <strong>${fmtNum(n.followers)}</strong> · Median: <strong>${fmtNum(n.median_views)}</strong> · Views: <strong>${fmtNum(n.views)}</strong> · Comments: <strong>${fmtNum(n.comments)}</strong> (${n.engagement_pct}%)</div>
+      <div class="mono">Followers: <strong>${n.followers ? fmtNum(n.followers) : '—'}</strong> · Median: <strong>${n.median_views ? fmtNum(n.median_views) : '—'}</strong> · EB Base: <strong>${n.baseline_views ? fmtNum(n.baseline_views) : '—'}</strong> · Views: <strong>${n.views ? fmtNum(n.views) : 'Hidden by IG'}</strong> · Likes: <strong>${fmtNum(n.likes||0)}</strong> (${n.like_rate_pct ?? 0}% Wilson) · Comments: <strong>${fmtNum(n.comments)}</strong> (${n.comment_rate_pct ?? 0}% Wilson)</div>
       ${n.refresh_note ? `<div style="font-size:11px;color:var(--muted);margin-top:3px;">${esc(n.refresh_note)}</div>` : ''}
     </div>
 
     <div class="block">
-      <h4>Format &amp; Hook Formula (${n.formula_id ? '#'+n.formula_id+' ' : ''}${esc(n.formula)})</h4>
+      <h4>Format &amp; Hook Formula (${n.formula_id ? '#'+n.formula_id+' ' : ''}${esc(n.formula)}) • ${esc(n.hook_source || 'title_fallback')}</h4>
       <div><strong>Format:</strong> ${esc(n.format)}</div>
       <div style="margin-top:4px;"><strong>Hook:</strong> "${esc(n.hook)}"</div>
       ${checkBars ? `<div style="margin-top:8px;">${checkBars}</div>` : ''}
@@ -1277,9 +1364,9 @@ function selectNodeById(id, scopedList) {
     <div class="row" style="margin-top:10px;">
       <button class="btn ghost sm" onclick="sendSelectedToHookLab()">Test Hook →</button>
       ${n.profile_url ? `<a class="btn ghost sm" target="_blank" href="${esc(n.profile_url)}">Profile ↗</a>` : ''}
-      ${n.analysis_name ? `<button class="btn sm" onclick="openAnalysisFromCreator('${esc(n.analysis_name)}')">View Dissection →</button>`
+      ${n.analysis_name ? `<button class="btn sm" data-action="open-analysis" data-analysis="${esc(n.analysis_name)}">View Dissection →</button>`
         : (n.reel_url || n.local_video ? `<button class="btn ghost sm" onclick="sendSelectedToDissector()">Analyze Cuts →</button>` : '')}
-      <button class="btn danger sm" style="margin-left:auto;" onclick="deleteCreator('${esc(n.id)}')">Delete</button>
+      <button class="btn danger sm" style="margin-left:auto;" data-action="delete-node" data-node-id="${esc(n.id)}">Delete</button>
     </div>
   `;
 }
@@ -1299,27 +1386,27 @@ function openReelModal(id) {
     <div>
       <div class="row" style="justify-content:space-between;margin-bottom:8px;">
         <div class="row" style="gap:4px;">
-          <button class="btn ghost sm" ${prevId ? '' : 'disabled'} onclick="openReelModal('${esc(prevId)}')">← Prev</button>
-          <button class="btn ghost sm" ${nextId ? '' : 'disabled'} onclick="openReelModal('${esc(nextId)}')">Next →</button>
+          <button class="btn ghost sm" ${prevId ? '' : 'disabled'} data-action="open-reel-modal" data-node-id="${esc(prevId)}">← Prev</button>
+          <button class="btn ghost sm" ${nextId ? '' : 'disabled'} data-action="open-reel-modal" data-node-id="${esc(nextId)}">Next →</button>
         </div>
         <button class="btn ghost sm" onclick="closeReelModal()">Close</button>
       </div>
-      <span class="pill">${esc(n.category)}</span> <span class="pill">${esc((n.platform||'instagram').toUpperCase())}</span>
+      <span class="pill">${esc(n.category)}</span> <span class="pill">${esc((n.platform||'instagram').toUpperCase())}</span> ${n.is_dm_funnel ? '<span class="pill warn">DM Funnel</span>' : ''}
       <h2 style="margin:6px 0 2px 0;font-size:18px;">${esc(n.name)}</h2>
       <div style="font-size:12.5px;color:var(--muted);margin-bottom:10px;">${esc(n.handle)} • ${esc(n.niche)}${n.ig_handle ? ` • IG @${esc(n.ig_handle)}` : ''}</div>
       <div class="score-row">
-        <div class="score-box"><div class="sv">${n.outlier}x</div><div class="sk">Outlier</div></div>
+        <div class="score-box"><div class="sv">${n.outlier}x</div><div class="sk">EB Outlier</div></div>
         <div class="score-box"><div class="sv">${n.hook_score}</div><div class="sk">Hook (${esc(n.hook_verdict)})</div></div>
         <div class="score-box"><div class="sv">${n.fit_score}/100</div><div class="sk">Research</div></div>
       </div>
-      <div class="block"><div class="mono">Followers: <strong>${fmtNum(n.followers)}</strong> · Median: <strong>${fmtNum(n.median_views)}</strong> · Views: <strong>${fmtNum(n.views)}</strong></div></div>
-      <div class="block"><h4>Hook (${n.formula_id ? '#'+n.formula_id+' ' : ''}${esc(n.formula)})</h4><div>"${esc(n.hook)}"</div></div>
+      <div class="block"><div class="mono">Followers: <strong>${n.followers ? fmtNum(n.followers) : '—'}</strong> · Median: <strong>${n.median_views ? fmtNum(n.median_views) : '—'}</strong> · EB Base: <strong>${n.baseline_views ? fmtNum(n.baseline_views) : '—'}</strong> · Views: <strong>${n.views ? fmtNum(n.views) : 'Hidden'}</strong> · Likes: <strong>${fmtNum(n.likes||0)}</strong> (${n.like_rate_pct ?? 0}%) · Comments: <strong>${fmtNum(n.comments)}</strong> (${n.comment_rate_pct ?? 0}%)</div></div>
+      <div class="block"><h4>Hook (${n.formula_id ? '#'+n.formula_id+' ' : ''}${esc(n.formula)}) • ${esc(n.hook_source || 'title_fallback')}</h4><div>"${esc(n.hook)}"</div></div>
       <div class="block"><h4>What Is Working</h4><div>${esc(n.doing)}</div></div>
       <div class="block"><h4>Content Gap &amp; Critique</h4><div>${esc(n.lacking)}</div></div>
       <div class="block"><h4>Replication Takeaway</h4><div>${esc(n.pitch_angle)}</div></div>
       <div class="row" style="margin-top:10px;">
-        <button class="btn ghost sm" onclick="refreshSingleCreator('${esc(n.id)}', this)">↻ Refresh Stats</button>
-        <button class="btn sm" onclick="closeReelModal();SELECTED_ID='${esc(n.id)}';sendSelectedToDissector()">Analyze Cuts &amp; WPM →</button>
+        <button class="btn ghost sm" data-action="refresh-one" data-node-id="${esc(n.id)}">↻ Refresh Stats</button>
+        <button class="btn sm" data-action="dissect-from-modal" data-node-id="${esc(n.id)}">Analyze Cuts &amp; WPM →</button>
         ${n.reel_url ? `<a class="btn ghost sm" target="_blank" href="${esc(n.reel_url)}">Open Original ↗</a>` : ''}
       </div>
     </div>
@@ -1354,6 +1441,7 @@ function sendSelectedToDissector() {
   document.getElementById('an-source').value = n.local_video ? n.local_video : (n.reel_url || '');
   showTab('lab', document.querySelectorAll('.tab-btn')[3]);
   showLabSub('video', document.getElementById('lab-btn-video'));
+  if (document.getElementById('an-source').value.trim()) runAnalyzer();
 }
 
 function setCat(cat, btn) {
@@ -1393,6 +1481,7 @@ function renderCards(scoped) {
         <div>
           <span class="pill">${esc(c.category)}</span>
           <span class="pill">${c.playable_kind==='local' ? 'MP4 Ready' : (c.yt_id ? 'YT Short' : 'IG Reel')}</span>
+          ${c.is_dm_funnel ? '<span class="pill warn">DM Funnel</span>' : ''}
           <div style="font-weight:800;font-size:14px;margin-top:4px;">${esc(c.handle)} · ${fmtNum(c.followers)} flw</div>
           <div style="font-size:11.5px;color:var(--muted);">${esc(c.niche)}${c.ig_handle && c.platform!=='instagram' ? ` • IG @${esc(c.ig_handle)}` : ''}</div>
         </div>
@@ -1402,20 +1491,20 @@ function renderCards(scoped) {
         </div>
       </div>
       ${c.thumbnail_url ? `
-        <div class="card-thumb-wrap" onclick="openReelModal('${esc(c.id)}')">
+        <div class="card-thumb-wrap" data-action="open-reel-modal" data-node-id="${esc(c.id)}">
           <img src="${esc(c.thumbnail_url)}" alt="${esc(c.handle)}" loading="lazy">
           <span class="play-badge">▶ Play Reel in Window</span>
         </div>` : ''}
-      <div class="mono" style="font-size:11.5px;">Views: <strong>${fmtNum(c.views)}</strong> (med ${fmtNum(c.median_views)}) • Hook: <strong>${c.hook_score}</strong></div>
+      <div class="mono" style="font-size:11.5px;">${c.views ? `Views: <strong>${fmtNum(c.views)}</strong> (EB ${fmtNum(c.baseline_views || c.median_views)})` : `Likes: <strong>${fmtNum(c.likes||0)}</strong> · Comments: <strong>${fmtNum(c.comments||0)}</strong>`} • Hook: <strong>${c.hook_score}</strong></div>
       <div style="font-size:12px;"><strong>Hook:</strong> "${esc(c.hook)}"</div>
       <div style="font-size:12px;color:var(--muted);"><strong>Note:</strong> ${esc(c.lacking)}</div>
       <div class="row" style="margin-top:auto;padding-top:6px;justify-content:space-between;">
         <div class="row" style="gap:4px;">
-          <button class="btn sm" onclick="openReelModal('${esc(c.id)}')">▶ Play Reel</button>
-          <button class="btn ghost sm" onclick="selectNodeById('${esc(c.id)}');showTab('map',document.querySelectorAll('.tab-btn')[0])">Map</button>
+          <button class="btn sm" data-action="open-reel-modal" data-node-id="${esc(c.id)}">▶ Play Reel</button>
+          <button class="btn ghost sm" data-action="inspect-on-map" data-node-id="${esc(c.id)}">Map</button>
         </div>
         <div class="row" style="gap:4px;">
-          <button class="btn ghost sm" title="Refresh stats" onclick="refreshSingleCreator('${esc(c.id)}', this)">↻</button>
+          <button class="btn ghost sm" title="Refresh stats" data-action="refresh-one" data-node-id="${esc(c.id)}">↻</button>
           ${c.reel_url ? `<a class="btn ghost sm" target="_blank" href="${esc(c.reel_url)}">↗</a>` : ''}
         </div>
       </div>
@@ -1483,22 +1572,22 @@ async function runCompetitorPull() {
       })
     });
     ACTIVE_WF_JOB = res.job_id;
-    document.getElementById('wf-job-title').textContent = `Competitor Pull: ${target}`;
+    document.getElementById('wf-job-title').textContent = `Track Creator: ${target}`;
     pollJob(res.job_id, document.getElementById('wf-job-wrap'), document.getElementById('wf-job-box'), async (job) => {
-      btn.disabled = false; btn.textContent = 'Pull Competitor';
+      btn.disabled = false; btn.textContent = 'Track Creator';
       if (job.status === 'done') {
         document.getElementById('comp-target').value = '';
         WORKFLOW_MODE = 'competitor';
         SHOW_ALL_SAVED = false;
         if (job.result?.items?.[0]?.id) SELECTED_ID = job.result.items[0].id;
         await loadCreators();
-        showWfBanner(`Pulled ${job.result?.count || 1} competitor entry!`, 'ok');
+        showWfBanner(`Tracked ${job.result?.count || 1} creator entry!`, 'ok');
       } else {
-        showWfBanner('Competitor pull ended: ' + job.status, 'err');
+        showWfBanner('Creator pull ended: ' + job.status, 'err');
       }
     });
   } catch (err) {
-    btn.disabled = false; btn.textContent = 'Pull Competitor';
+    btn.disabled = false; btn.textContent = 'Track Creator';
     showWfBanner(err.message, 'err');
   }
 }
@@ -1506,6 +1595,9 @@ async function runCompetitorPull() {
 async function runNicheWorkflow() {
   const niche = document.getElementById('niche-input').value.trim();
   if (!niche) return showWfBanner('Write a niche first (e.g. ai motion graphics).', 'err');
+  const region = document.getElementById('niche-region').value || 'global';
+  const minViewsRaw = Number(document.getElementById('niche-min-views').value);
+  const minViews = Number.isFinite(minViewsRaw) && minViewsRaw >= 0 ? minViewsRaw : 2500;
   const btn = document.getElementById('btn-niche-run');
   btn.disabled = true; btn.textContent = 'Searching…';
   showWfBanner('');
@@ -1516,11 +1608,13 @@ async function runNicheWorkflow() {
       body: JSON.stringify({
         niche,
         limit: Number(document.getElementById('niche-limit').value || 12),
+        region,
+        min_views: minViews,
         replace: true
       })
     });
     ACTIVE_WF_JOB = res.job_id;
-    document.getElementById('wf-job-title').textContent = `Way 2 · Searching Niche "${niche}"`;
+    document.getElementById('wf-job-title').textContent = `Way 2 · Searching Niche "${niche}" (${region}, >=${minViews})`;
     pollJob(res.job_id, document.getElementById('wf-job-wrap'), document.getElementById('wf-job-box'), async (job) => {
       btn.disabled = false; btn.textContent = 'Search Niche';
       if (job.status === 'done') {
@@ -1681,16 +1775,32 @@ async function submitBulkImport() {
         category: document.getElementById('bulk-cat').value,
         niche: document.getElementById('bulk-niche').value.trim()
       })
-    }, 60000);
+    }, 30000);
     document.getElementById('bulk-modal').classList.add('hidden');
-    WORKFLOW_MODE = 'competitor';
-    SHOW_ALL_SAVED = false;
-    await loadCreators();
-    showWfBanner(`Imported ${res.count} items into Competitors Workflow.`, 'ok');
+    if (res.job_id) {
+      ACTIVE_WF_JOB = res.job_id;
+      document.getElementById('wf-job-title').textContent = 'Bulk Import';
+      pollJob(res.job_id, document.getElementById('wf-job-wrap'), document.getElementById('wf-job-box'), async (job) => {
+        btn.disabled = false; btn.textContent = 'Import & Score All';
+        if (job.status === 'done') {
+          WORKFLOW_MODE = 'competitor';
+          SHOW_ALL_SAVED = false;
+          await loadCreators();
+          showWfBanner(`Imported ${job.result?.count || 0} items into Way 1 Workflow.`, 'ok');
+        } else {
+          showWfBanner('Bulk import ended: ' + job.status, 'err');
+        }
+      });
+    } else {
+      WORKFLOW_MODE = 'competitor';
+      SHOW_ALL_SAVED = false;
+      await loadCreators();
+      showWfBanner(`Imported ${res.count} items into Way 1 Workflow.`, 'ok');
+      btn.disabled = false; btn.textContent = 'Import & Score All';
+    }
   } catch (err) {
-    showWfBanner(err.message, 'err');
-  } finally {
     btn.disabled = false; btn.textContent = 'Import & Score All';
+    showWfBanner(err.message, 'err');
   }
 }
 
@@ -1737,7 +1847,7 @@ async function loadRadarList() {
   const d = await api('/api/radar/list');
   const el = document.getElementById('radar-list');
   el.innerHTML = d.files.length ? d.files.map(f =>
-    `<div class="map-node" onclick="readRadar('${esc(f.name)}', this)"><div class="n-main"><div class="n-handle">${esc(f.name)}</div><div class="n-sub">${esc(f.modified)} · ${f.size_kb} KB</div></div></div>`
+    `<div class="map-node" data-action="read-radar" data-file="${esc(f.name)}"><div class="n-main"><div class="n-handle">${esc(f.name)}</div><div class="n-sub">${esc(f.modified)} · ${f.size_kb} KB</div></div></div>`
   ).join('') : '<div style="font-size:12px;color:var(--muted);padding:6px;">No radar reports yet.</div>';
 }
 
@@ -1883,7 +1993,7 @@ async function loadAnalyzerList() {
   const d = await api('/api/analyzer/list');
   const el = document.getElementById('an-list');
   el.innerHTML = d.analyses.length ? d.analyses.map(a =>
-    `<div class="map-node" onclick="readAnalysis('${esc(a.name)}', this)"><div class="n-main"><div class="n-handle">${esc(a.name.replace(/-analysis$/,''))}</div><div class="n-sub">${a.duration}s · ${a.shots_count} shots</div></div></div>`
+    `<div class="map-node" data-action="read-analysis" data-analysis="${esc(a.name)}"><div class="n-main"><div class="n-handle">${esc(a.name.replace(/-analysis$/,''))}</div><div class="n-sub">${a.duration}s · ${a.shots_count} shots</div></div></div>`
   ).join('') : '<div style="font-size:12px;color:var(--muted);padding:6px;">No analyzed videos yet.</div>';
 }
 
@@ -1900,12 +2010,12 @@ async function readAnalysis(name, el) {
     </div>` : '';
   const sheetsHtml = (d.sheets || []).map(s => {
     const src = `/media/analyzer/${encodeURIComponent(name)}/${encodeURIComponent(s)}`;
-    return `<img class="sheet-img" src="${src}" onclick="openLightbox('${src}')" alt="${esc(s)}">`;
+    return `<img class="sheet-img" src="${src}" data-action="lightbox" data-src="${esc(src)}" alt="${esc(s)}">`;
   }).join('');
   const shotsRows = (d.shots || []).map(sh => {
     const imgs = (sh.frames || []).map(fr => {
       const src = `/media/analyzer/${encodeURIComponent(name)}/${fr}`;
-      return `<img class="thumb" src="${src}" onclick="openLightbox('${src}')" alt="shot ${sh.n}">`;
+      return `<img class="thumb" src="${src}" data-action="lightbox" data-src="${esc(src)}" alt="shot ${sh.n}">`;
     }).join('');
     return `<tr><td class="mono">${sh.n}</td><td class="mono">${sh.start}s–${sh.end}s (${sh.len}s)</td><td>${imgs}</td><td>${esc(sh.said || '—')}</td></tr>`;
   }).join('');
@@ -1943,6 +2053,68 @@ async function loadSkillDoc() {
   const d = await api('/api/skill-docs');
   document.getElementById('skill-md-view').innerHTML = mdToHtml(d.skill_md);
 }
+
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-action]');
+  if (!el) return;
+  const act = el.dataset.action;
+  if (act === 'select-node') {
+    if (el.dataset.nodeId) selectNodeById(el.dataset.nodeId);
+  } else if (act === 'select-niche') {
+    if (el.dataset.niche !== undefined) selectNicheQuery(el.dataset.niche);
+  } else if (act === 'try-niche') {
+    if (el.dataset.niche !== undefined) {
+      document.getElementById('niche-input').value = el.dataset.niche;
+      runNicheWorkflow();
+    }
+  } else if (act === 'open-reel-modal') {
+    if (el.dataset.nodeId && !el.disabled) openReelModal(el.dataset.nodeId);
+  } else if (act === 'inspect-on-map') {
+    if (el.dataset.nodeId) {
+      selectNodeById(el.dataset.nodeId);
+      showTab('map', document.querySelectorAll('.tab-btn')[0]);
+    }
+  } else if (act === 'fetch-video') {
+    if (el.dataset.nodeId) fetchCreatorVideo(el.dataset.nodeId, el);
+  } else if (act === 'open-ig-popup') {
+    if (el.dataset.url) openIgPopup(el.dataset.url);
+  } else if (act === 'refresh-one') {
+    if (el.dataset.nodeId) refreshSingleCreator(el.dataset.nodeId, el);
+  } else if (act === 'delete-node') {
+    if (el.dataset.nodeId) deleteCreator(el.dataset.nodeId);
+  } else if (act === 'open-analysis') {
+    if (el.dataset.analysis) openAnalysisFromCreator(el.dataset.analysis);
+  } else if (act === 'dissect-from-modal') {
+    if (el.dataset.nodeId) {
+      closeReelModal();
+      SELECTED_ID = el.dataset.nodeId;
+      sendSelectedToDissector();
+    }
+  } else if (act === 'read-radar') {
+    if (el.dataset.file) readRadar(el.dataset.file, el);
+  } else if (act === 'read-analysis') {
+    if (el.dataset.analysis) readAnalysis(el.dataset.analysis, el);
+  } else if (act === 'lightbox') {
+    if (el.dataset.src) openLightbox(el.dataset.src);
+  }
+});
+
+document.addEventListener('change', (e) => {
+  const inp = e.target;
+  if (inp && inp.dataset && inp.dataset.attachCreator && inp.files && inp.files[0]) {
+    attachCreatorMp4(inp.dataset.attachCreator, inp.files[0]);
+  }
+});
+
+document.addEventListener('dragover', (e) => {
+  if (e.target.closest('[data-drop-creator]')) e.preventDefault();
+});
+
+document.addEventListener('drop', (e) => {
+  const dropEl = e.target.closest('[data-drop-creator]');
+  if (!dropEl) return;
+  handleCreatorMp4Drop(e, dropEl.dataset.dropCreator);
+});
 
 (async function init() {
   await Promise.allSettled([loadStatus(), loadCreators(), loadRadarList(), loadIgInit(), loadAnalyzerList(), loadSkillDoc()]);

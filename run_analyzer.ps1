@@ -11,7 +11,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$Root = "H:\viral radar"
+$Root = $PSScriptRoot
 $Py = Join-Path $Root ".venv\Scripts\python.exe"
 $Scripts = Join-Path $Root "repos\analyzer-skill\skills\analyzer\scripts"
 $OutDir = Join-Path $Root "workspace\analyzer"

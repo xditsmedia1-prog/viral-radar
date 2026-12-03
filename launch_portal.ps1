@@ -2,7 +2,7 @@ param(
     [int]$Port = 8765
 )
 
-$Root = "H:\viral radar"
+$Root = $PSScriptRoot
 $Py = Join-Path $Root ".venv\Scripts\python.exe"
 $Portal = Join-Path $Root "portal.py"
 

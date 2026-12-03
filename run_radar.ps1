@@ -1,5 +1,5 @@
 $ErrorActionPreference = "Stop"
-$Root = "H:\viral radar"
+$Root = $PSScriptRoot
 $Py = Join-Path $Root ".venv\Scripts\python.exe"
 $Script = Join-Path $Root "repos\last30days-skill\skills\last30days\scripts\last30days.py"
 
